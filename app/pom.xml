@@ -28,8 +28,15 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>com.github.Aerhhh</groupId>
+            <groupId>com.github.SocksM.MinecraftImageGenerator</groupId>
             <artifactId>MinecraftImageGenerator</artifactId>
+            <version>ansi-rendering-021b3abab5-1</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.github.Aerhhh.MinecraftImageGenerator</groupId>
+                    <artifactId>imagegenerator-tooling</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>com.joestelmach</groupId>

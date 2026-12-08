@@ -8,10 +8,12 @@ import net.aerh.imagegenerator.data.PowerStrength;
 import net.aerh.imagegenerator.data.Rarity;
 import net.aerh.imagegenerator.exception.GeneratorException;
 import net.aerh.imagegenerator.exception.NbtParseException;
+import net.aerh.imagegenerator.image.GeneratorImageBuilder;
 import net.aerh.imagegenerator.impl.tooltip.MinecraftTooltipGenerator;
 import net.aerh.imagegenerator.item.GeneratedObject;
 import net.aerh.imagegenerator.spritesheet.OverlayLoader;
 import net.aerh.imagegenerator.spritesheet.Spritesheet;
+import net.aerh.imagegenerator.text.wrapper.TextWrapper;
 import net.aerh.imagegenerator.tools.DialogueTool;
 import net.aerh.imagegenerator.tools.DisplayTool;
 import net.aerh.imagegenerator.tools.InventoryTool;
@@ -24,10 +26,12 @@ import net.aerh.imagegenerator.tools.PowerStoneTool;
 import net.aerh.imagegenerator.tools.RecipeTool;
 import net.aerh.imagegenerator.tools.SearchResult;
 import net.aerh.imagegenerator.tools.SearchTool;
+import net.aerh.imagegenerator.tools.TextRequest;
 import net.aerh.imagegenerator.tools.TextTool;
 import net.aerh.imagegenerator.tools.pack.ResourcePackService;
 import net.aerh.imagegenerator.tools.support.GlyphListing;
 import net.aerh.imagegenerator.tools.support.NumberFormats;
+import net.aerh.imagegenerator.tools.support.PackTheming;
 import net.aerh.slashcommands.api.annotations.SlashAutocompleteHandler;
 import net.aerh.slashcommands.api.annotations.SlashCommand;
 import net.aerh.slashcommands.api.annotations.SlashComponentHandler;
@@ -444,6 +448,62 @@ public class GeneratorCommands {
         generateImage(event, hidden, "text", "An error occurred while generating the text!", context -> new TextTool(packs).render(
             GeneratorRequests.text(text, centered, alpha, padding, maxLineLength, renderBorder, packs.resolvePackOption(pack), tooltipStyle),
             context));
+    }
+
+    @SlashCommand(name = "ansi", description = "Render text as ANSI", guildOnly = true)
+    public void generateAnsi(
+        SlashCommandInteractionEvent event,
+        @SlashOption(description = TEXT_DESCRIPTION) String text,
+        @SlashOption(description = MAX_LINE_LENGTH_DESCRIPTION, required = false) Integer maxLineLength,
+        @SlashOption(description = HIDDEN_OUTPUT_DESCRIPTION, required = false) Boolean hidden
+    ) {
+        answer(event, hidden, "An error occurred while rendering ANSI text!", context -> {
+            TextRequest request = GeneratorRequests.text(text, null, null, null, maxLineLength, null, null, null);
+            return ansiReply(renderAnsi(request, packs));
+        }, user -> addToHistory(user, event.getCommandString()));
+    }
+
+    static String renderAnsi(TextRequest request, ResourcePackService packs) throws IOException {
+        return GeneratorImageBuilder.withinTimeout(() -> {
+            MinecraftTooltipGenerator.Builder tooltipBuilder = new MinecraftTooltipGenerator.Builder()
+                .withItemLore(TextWrapper.stripActualNewlines(request.text()))
+                .withAlpha(request.alpha())
+                .withPadding(request.padding())
+                .withMaxLineLength(request.maxLineLength())
+                .isTextCentered(request.centered())
+                .hasFirstLinePadding(false)
+                .withRenderBorder(request.renderBorder());
+            PackTheming.requireBorderForTooltipStyle(request.tooltipStyle(), request.renderBorder());
+            PackTheming.applyPackTheme(packs, tooltipBuilder, request.packId(), request.tooltipStyle(), null);
+            return tooltipBuilder.build().renderAnsi();
+        });
+    }
+
+    private static MessageEditData ansiReply(String ansi) {
+        String fence = "`".repeat(Math.max(3, longestBacktickRun(ansi) + 1));
+        String content = fence + "ansi\n" + ansi + "\n" + fence;
+        if (content.length() <= MAX_MESSAGE_LENGTH) {
+            return MessageEditData.fromContent(content);
+        }
+
+        return new MessageEditBuilder()
+            .setContent("ANSI output is too long to display in a message; see the attached file.")
+            .setFiles(FileUpload.fromData(ansi.getBytes(StandardCharsets.UTF_8), "ansi.txt"))
+            .build();
+    }
+
+    private static int longestBacktickRun(String text) {
+        int longest = 0;
+        int current = 0;
+        for (int index = 0; index < text.length(); index++) {
+            if (text.charAt(index) == '`') {
+                current++;
+                longest = Math.max(longest, current);
+            } else {
+                current = 0;
+            }
+        }
+        return longest;
     }
 
     @SlashCommand(name = BASE_COMMAND, group = "dialogue", subcommand = "single", description = "Generate dialogue for a single NPC", guildOnly = true)
