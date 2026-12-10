@@ -324,6 +324,18 @@ class GeneratorCommandsTest {
     }
 
     @Test
+    void backtickRunsAreBrokenUpInsideTheAnsiCodeBlock() {
+        commands.generateAnsi(event(GEN_CHANNEL), "&a```hi```", null, null);
+
+        String content = lastEdit().getContent();
+        assertTrue(content.startsWith("```ansi\n"));
+        assertTrue(content.endsWith("\n```"));
+        String body = content.substring("```ansi\n".length(), content.length() - "\n```".length());
+        assertTrue(body.contains("`\u200B`"));
+        assertFalse(body.contains("```"));
+    }
+
+    @Test
     void longAnsiOutputIsAttachedWithoutTruncation() throws IOException {
         String text = "&a" + "x".repeat(2100);
 

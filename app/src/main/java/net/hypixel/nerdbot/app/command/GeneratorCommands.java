@@ -480,8 +480,7 @@ public class GeneratorCommands {
     }
 
     private static MessageEditData ansiReply(String ansi) {
-        String fence = "`".repeat(Math.max(3, longestBacktickRun(ansi) + 1));
-        String content = fence + "ansi\n" + ansi + "\n" + fence;
+        String content = "```ansi\n" + ansi.replace("``", "`\u200B`") + "\n```";
         if (content.length() <= MAX_MESSAGE_LENGTH) {
             return MessageEditData.fromContent(content);
         }
@@ -490,20 +489,6 @@ public class GeneratorCommands {
             .setContent("ANSI output is too long to display in a message; see the attached file.")
             .setFiles(FileUpload.fromData(ansi.getBytes(StandardCharsets.UTF_8), "ansi.txt"))
             .build();
-    }
-
-    private static int longestBacktickRun(String text) {
-        int longest = 0;
-        int current = 0;
-        for (int index = 0; index < text.length(); index++) {
-            if (text.charAt(index) == '`') {
-                current++;
-                longest = Math.max(longest, current);
-            } else {
-                current = 0;
-            }
-        }
-        return longest;
     }
 
     @SlashCommand(name = BASE_COMMAND, group = "dialogue", subcommand = "single", description = "Generate dialogue for a single NPC", guildOnly = true)
