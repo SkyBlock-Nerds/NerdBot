@@ -458,7 +458,7 @@ public class GeneratorCommands {
         @SlashOption(description = HIDDEN_OUTPUT_DESCRIPTION, required = false) Boolean hidden
     ) {
         answer(event, hidden, "An error occurred while rendering ANSI text!", context -> {
-            TextRequest request = GeneratorRequests.text(text, null, null, null, maxLineLength, null, null, null);
+            TextRequest request = GeneratorRequests.text(text, null, null, null, maxLineLength, null, packs.resolvePackOption(null), null);
             return ansiReply(renderAnsi(request, packs));
         }, user -> addToHistory(user, event.getCommandString()));
     }
