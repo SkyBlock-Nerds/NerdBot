@@ -28,8 +28,10 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>com.github.Aerhhh</groupId>
+            <groupId>com.github.SocksM.MinecraftImageGenerator</groupId>
+            <!-- TODO remove go back to the main line dep when ansi rendering is merged in -->
             <artifactId>MinecraftImageGenerator</artifactId>
+            <version>ansi-rendering-021b3abab5-1</version>
         </dependency>
         <dependency>
             <groupId>com.joestelmach</groupId>

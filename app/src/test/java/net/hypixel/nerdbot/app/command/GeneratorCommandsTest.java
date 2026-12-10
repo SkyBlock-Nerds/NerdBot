@@ -316,6 +316,41 @@ class GeneratorCommandsTest {
     }
 
     @Test
+    void ansiTextIsRenderedInAnAnsiCodeBlock() {
+        commands.generateAnsi(event(GEN_CHANNEL), "&ahello", null, null);
+
+        assertTrue(lastEdit().getContent().startsWith("```ansi\n\u001B["));
+        assertTrue(lastEdit().getContent().contains("hello"));
+    }
+
+    @Test
+    void backtickRunsAreBrokenUpInsideTheAnsiCodeBlock() {
+        commands.generateAnsi(event(GEN_CHANNEL), "&a```hi```", null, null);
+
+        String content = lastEdit().getContent();
+        assertTrue(content.startsWith("```ansi\n"));
+        assertTrue(content.endsWith("\n```"));
+        String body = content.substring("```ansi\n".length(), content.length() - "\n```".length());
+        assertTrue(body.contains("`\u200B`"));
+        assertFalse(body.contains("```"));
+    }
+
+    @Test
+    void longAnsiOutputIsAttachedWithoutTruncation() throws IOException {
+        String text = "&a" + "x".repeat(2100);
+
+        commands.generateAnsi(event(GEN_CHANNEL), text, null, null);
+
+        MessageEditData reply = lastEdit();
+        assertTrue(reply.getContent().contains("see the attached file"));
+        assertEquals("ansi.txt", onlyFile(reply).getName());
+        try (InputStream data = onlyFile(reply).getData()) {
+            long renderedCharacters = new String(data.readAllBytes(), StandardCharsets.UTF_8).chars().filter(character -> character == 'x').count();
+            assertEquals(2100, renderedCharacters);
+        }
+    }
+
+    @Test
     void anInventoryIsRendered() {
         commands.generateInventory(event(GEN_CHANNEL), 1, 9, "stone:1", null, "Chest", null, null, null, null);
 
