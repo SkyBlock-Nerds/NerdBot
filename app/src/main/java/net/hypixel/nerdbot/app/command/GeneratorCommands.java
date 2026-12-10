@@ -457,10 +457,10 @@ public class GeneratorCommands {
         @SlashOption(description = MAX_LINE_LENGTH_DESCRIPTION, required = false) Integer maxLineLength,
         @SlashOption(description = HIDDEN_OUTPUT_DESCRIPTION, required = false) Boolean hidden
     ) {
-        answer(event, hidden, "An error occurred while rendering ANSI text!", context -> {
+        generate(event, hidden, "An error occurred while rendering ANSI text!", context -> {
             TextRequest request = GeneratorRequests.text(text, null, null, null, maxLineLength, null, packs.resolvePackOption(null), null);
             return ansiReply(renderAnsi(request, packs));
-        }, user -> addToHistory(user, event.getCommandString()));
+        });
     }
 
     static String renderAnsi(TextRequest request, ResourcePackService packs) throws IOException {
