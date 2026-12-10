@@ -450,7 +450,7 @@ public class GeneratorCommands {
             context));
     }
 
-    @SlashCommand(name = "ansi", description = "Render text as ANSI", guildOnly = true)
+    @SlashCommand(name = BASE_COMMAND, subcommand = "ansi", description = "Render text as ANSI", guildOnly = true)
     public void generateAnsi(
         SlashCommandInteractionEvent event,
         @SlashOption(description = TEXT_DESCRIPTION) String text,
