@@ -40,6 +40,10 @@ public class Suggestion {
     private final int neutrals;
     private final boolean greenlit;
     private final boolean deleted;
+    /** Whether this was archived when this snapshot was read. Archived threads cannot receive votes. */
+    private final boolean archived;
+    /** Changes whenever Discord archives or unarchives the thread. */
+    private final OffsetDateTime timeArchiveInfoLastModified;
     private final ChannelType channelType;
 
     private Suggestion(ThreadChannel thread, ChannelType channelType, @Nullable Message firstMessage, NerdBotConfig config) {
@@ -56,6 +60,8 @@ public class Suggestion {
 
         // A forum post's first message has the thread's id; anything else means the original was deleted
         this.deleted = firstMessage == null || firstMessage.getIdLong() != thread.getIdLong();
+        this.archived = thread.isArchived();
+        this.timeArchiveInfoLastModified = thread.getTimeArchiveInfoLastModified();
         EmojiConfig emojis = config.getEmojiConfig();
         this.agrees = deleted ? 0 : getReactionCount(firstMessage, emojis.getAgreeEmojiId());
         this.disagrees = deleted ? 0 : getReactionCount(firstMessage, emojis.getDisagreeEmojiId());

@@ -25,6 +25,8 @@ import net.hypixel.nerdbot.app.profile.MinecraftAccounts;
 import net.hypixel.nerdbot.app.reminder.DiscordReminderSender;
 import net.hypixel.nerdbot.app.reminder.ReminderSender;
 import net.hypixel.nerdbot.discord.cache.MessageCache;
+import net.hypixel.nerdbot.marmalade.resilience.DiscordRequestPacer;
+import net.hypixel.nerdbot.marmalade.resilience.DiscordRejectionCounter;
 
 import java.time.Clock;
 import java.util.Optional;
@@ -140,6 +142,13 @@ public interface BotModule {
         ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(SCHEDULER_THREADS, daemonThreads("bot-scheduler-"));
         executor.setRemoveOnCancelPolicy(true);
         return executor;
+    }
+
+    /** One shared budget for every bulk Discord job in this bot process. */
+    @Provides
+    @Singleton
+    static DiscordRequestPacer discordRequestPacer(ScheduledExecutorService scheduler, Clock clock, DiscordRejectionCounter discordRejections) {
+        return DiscordRequestPacer.builder().scheduler(scheduler).clock(clock).rejectionCounter(discordRejections).build();
     }
 
     private static ThreadFactory daemonThreads(String namePrefix) {

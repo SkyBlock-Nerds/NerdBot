@@ -434,7 +434,7 @@ class SuggestionCommandsTest {
 
             loading.show(slashAsMember(), EVERYONE, null, null, null, "suggestions-page");
 
-            assertEquals("Suggestions are still loading, please try again in a minute.", DiscordFakes.lastEditText(recorder));
+            assertEquals("Suggestions are still loading; partial results may be available. Please try again shortly.", DiscordFakes.lastEditText(recorder));
         }
 
         private SlashCommandInteraction slashAsMember() {

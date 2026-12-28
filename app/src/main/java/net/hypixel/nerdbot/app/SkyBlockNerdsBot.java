@@ -196,7 +196,7 @@ public class SkyBlockNerdsBot extends AbstractDiscordBot implements BotState {
     protected void onReady(@NotNull JDA jda) {
         super.onReady(jda);
 
-        component = DaggerBotComponent.factory().create(jda, getDatabase(), this, resourcePackService);
+        component = DaggerBotComponent.factory().create(jda, getDatabase(), this, resourcePackService, getDiscordRejections());
 
         component.suggestionCache().start();
 

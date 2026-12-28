@@ -9,6 +9,7 @@ import net.dv8tion.jda.api.JDA;
 import net.hypixel.nerdbot.app.reminder.ReminderScheduler;
 import net.hypixel.nerdbot.discord.api.feature.BotFeature;
 import net.hypixel.nerdbot.app.suggestion.SuggestionCache;
+import net.hypixel.nerdbot.marmalade.resilience.DiscordRejectionCounter;
 import net.hypixel.nerdbot.marmalade.storage.database.Database;
 
 import java.util.List;
@@ -53,6 +54,6 @@ public interface BotComponent {
     @Component.Factory
     interface Factory {
         BotComponent create(@BindsInstance JDA jda, @BindsInstance Database database, @BindsInstance BotState state,
-                            @BindsInstance ResourcePackService resourcePacks);
+                            @BindsInstance ResourcePackService resourcePacks, @BindsInstance DiscordRejectionCounter discordRejections);
     }
 }

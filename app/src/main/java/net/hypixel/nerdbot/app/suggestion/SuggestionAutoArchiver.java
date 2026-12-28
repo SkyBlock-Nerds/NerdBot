@@ -6,7 +6,10 @@ import net.dv8tion.jda.api.managers.channel.concrete.ThreadChannelManager;
 import net.dv8tion.jda.api.utils.TimeUtil;
 import net.hypixel.nerdbot.app.config.NerdBotConfig;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 /** Archives and locks suggestion threads that have gone quiet, as part of the hourly refresh. */
 @Slf4j
@@ -22,10 +25,15 @@ public final class SuggestionAutoArchiver {
     private SuggestionAutoArchiver() {
     }
 
-    /** Queues the archive and lock the thread is due, if any. */
-    public static void apply(ThreadChannel thread, Suggestion.ChannelType channelType, NerdBotConfig config, long nowMillis) {
+    /**
+     * Archives and locks the thread when it is due.
+     *
+     * @return a request supplier when an edit is needed. The caller must submit it through the
+     * shared Discord request pacer.
+     */
+    public static Optional<Supplier<CompletableFuture<Void>>> request(ThreadChannel thread, Suggestion.ChannelType channelType, NerdBotConfig config, long nowMillis) {
         if (channelType == Suggestion.ChannelType.UNKNOWN) {
-            return;
+            return Optional.empty();
         }
 
         boolean normal = channelType == Suggestion.ChannelType.NORMAL;
@@ -38,7 +46,7 @@ public final class SuggestionAutoArchiver {
 
         Decision decision = decide(hoursInactive, archiveAfterHours, lockAfterHours, thread.isArchived(), thread.isLocked());
         if (!decision.any()) {
-            return;
+            return Optional.empty();
         }
 
         ThreadChannelManager manager = thread.getManager();
@@ -51,7 +59,8 @@ public final class SuggestionAutoArchiver {
 
         log.info("Suggestion '{}' (ID: {}) has had no activity for {} hours (archive: {}, lock: {})",
             thread.getName(), thread.getId(), hoursInactive, decision.archive(), decision.lock());
-        manager.queue(null, failure -> log.warn("Failed to auto-archive/lock suggestion '{}' (ID: {})", thread.getName(), thread.getId(), failure));
+        ThreadChannelManager request = manager;
+        return Optional.of(request::submit);
     }
 
     /**

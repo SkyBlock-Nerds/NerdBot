@@ -58,6 +58,13 @@ public final class SuggestionFixtures {
      */
     public static ThreadChannel thread(CallRecorder recorder, long id, String forumId, OffsetDateTime created,
                                        boolean archived, boolean locked, List<ForumTag> tags, boolean managerSucceeds) {
+        return thread(recorder, id, forumId, created, archived, locked, tags, managerSucceeds, archived ? created : null);
+    }
+
+    /** A thread with a specific archived-state timestamp, as Discord exposes for archived forum posts. */
+    public static ThreadChannel thread(CallRecorder recorder, long id, String forumId, OffsetDateTime created,
+                                       boolean archived, boolean locked, List<ForumTag> tags, boolean managerSucceeds,
+                                       OffsetDateTime archiveInfoLastModified) {
         CallRecorder.Answer queue = args -> {
             if (managerSucceeds && args.length > 0 && args[0] != null) {
                 consumer(args[0]).accept(null);
@@ -86,6 +93,7 @@ public final class SuggestionFixtures {
         answers.put("getAppliedTags", tags);
         answers.put("getLatestMessageIdLong", 0L);
         answers.put("isArchived", archived);
+        answers.put("getTimeArchiveInfoLastModified", archiveInfoLastModified);
         answers.put("isLocked", locked);
         answers.put("getManager", recorder.fake(ThreadChannelManager.class, Map.of("queue", queue, "submit", submitted)));
         return recorder.fake(ThreadChannel.class, answers);
