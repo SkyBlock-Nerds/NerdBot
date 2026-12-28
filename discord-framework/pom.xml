@@ -19,7 +19,7 @@
             <groupId>com.github.SkyBlock-Nerds</groupId>
             <artifactId>Marmalade</artifactId>
             <!-- A commit build: JitPack's master-SNAPSHOT builds keep failing, so they lag behind master. Bump after each Marmalade change -->
-            <version>0ff83c6d9a</version>
+            <version>8827f5882c</version>
         </dependency>
         <dependency>
             <groupId>net.dv8tion</groupId>

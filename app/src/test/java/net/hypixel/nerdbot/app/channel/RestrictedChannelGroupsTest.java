@@ -77,6 +77,33 @@ class RestrictedChannelGroupsTest {
     }
 
     @Test
+    void aChannelHiddenFromTheBotKeepsItsGroupOnRefresh() {
+        TextChannel visible = discord.hiddenChannel("100", staff);
+        groups.refresh(visible);
+        discord.remove(visible);
+        TextChannel hidden = discord.channelHiddenFromBot("100");
+
+        assertFalse(groups.refresh(hidden));
+
+        assertEquals(List.of("100"), channelsOf("staff-channels"));
+    }
+
+    @Test
+    void aChannelThatBecomesVisibleAgainIsPlacedNormally() {
+        TextChannel visible = discord.hiddenChannel("100", staff);
+        groups.refresh(visible);
+        discord.remove(visible);
+        TextChannel hidden = discord.channelHiddenFromBot("100");
+        groups.refresh(hidden);
+        discord.remove(hidden);
+
+        assertTrue(groups.refresh(discord.hiddenChannel("100", alpha)));
+
+        assertEquals(List.of("100"), channelsOf("alpha-channels"));
+        assertEquals(1, channelConfig().getRoleRestrictedChannelGroups().size());
+    }
+
+    @Test
     void aChannelWhoseRolesChangedMovesGroup() {
         groups.refresh(discord.hiddenChannel("100", staff));
         groups.refresh(discord.hiddenChannel("101", staff));
@@ -119,6 +146,27 @@ class RestrictedChannelGroupsTest {
     }
 
     @Test
+    void aVisibleChannelUnderAParentHiddenFromTheBotKeepsItsExistingGroup() {
+        Category parent = discord.categoryHiddenFromBot("50");
+        TextChannel channel = discord.hiddenChannelIn("100", parent, alpha);
+        groups.refresh(discord.hiddenChannel("100", staff));
+
+        assertFalse(groups.refresh(channel));
+
+        assertEquals(List.of("100"), channelsOf("staff-channels"));
+    }
+
+    @Test
+    void aChannelMadePublicUnderAParentHiddenFromTheBotStillLeaves() {
+        Category parent = discord.categoryHiddenFromBot("50");
+        groups.refresh(discord.hiddenChannel("100", staff));
+
+        assertTrue(groups.refresh(discord.publicChannelIn("100", parent)));
+
+        assertTrue(channelConfig().getRoleRestrictedChannelGroups().isEmpty());
+    }
+
+    @Test
     void nothingChangesWhileAutoManagementIsOff() {
         channelConfig().setAutoManageRoleRestrictedChannels(false);
 
@@ -139,6 +187,18 @@ class RestrictedChannelGroupsTest {
         assertTrue(groups.forget(channel));
         assertTrue(channelConfig().getRoleRestrictedChannelGroups().isEmpty());
         assertFalse(groups.forget(channel));
+    }
+
+    @Test
+    void aDeletedChannelHiddenFromTheBotIsForgotten() {
+        TextChannel visible = discord.hiddenChannel("100", staff);
+        groups.refresh(visible);
+        discord.remove(visible);
+        TextChannel hidden = discord.channelHiddenFromBot("100");
+
+        assertTrue(groups.forget(hidden));
+
+        assertTrue(channelConfig().getRoleRestrictedChannelGroups().isEmpty());
     }
 
     @Test
@@ -171,6 +231,19 @@ class RestrictedChannelGroupsTest {
         assertEquals(List.of("100"), channelsOf("staff-channels"));
         assertEquals(List.of("103"), channelsOf("alpha-channels"));
         assertEquals(savesBefore + 1, store.saves());
+    }
+
+    @Test
+    void rebuildKeepsAChannelHiddenFromTheBot() {
+        TextChannel visible = discord.hiddenChannel("100", staff);
+        groups.refresh(visible);
+        discord.remove(visible);
+        discord.channelHiddenFromBot("100");
+
+        RestrictedChannelGroups.Rebuild rebuild = groups.rebuild(discord.guild());
+
+        assertEquals(List.of("100"), channelsOf("staff-channels"));
+        assertEquals(1, rebuild.channelsAfter());
     }
 
     @Test
