@@ -9,12 +9,10 @@ import net.aerh.slashcommands.api.annotations.SlashAutocompleteHandler;
 import net.aerh.slashcommands.api.annotations.SlashCommand;
 import net.aerh.slashcommands.api.annotations.SlashComponentHandler;
 import net.aerh.slashcommands.api.annotations.SlashOption;
-import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
-import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.ForumChannel;
@@ -31,6 +29,7 @@ import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.container.Container;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.components.buttons.ButtonStyle;
 import net.dv8tion.jda.api.managers.channel.concrete.ThreadChannelManager;
@@ -49,10 +48,8 @@ import net.hypixel.nerdbot.app.suggestion.SuggestionFactory;
 import net.hypixel.nerdbot.discord.config.EmojiConfig;
 import net.hypixel.nerdbot.discord.util.DiscordUtils;
 import net.hypixel.nerdbot.discord.util.pagination.PaginationManager;
-import net.hypixel.nerdbot.marmalade.format.DiscordTimestamp;
 import org.jetbrains.annotations.Nullable;
 
-import java.awt.Color;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -62,7 +59,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import java.util.stream.Collectors;
 
 @Slf4j
 public class SuggestionCommands {
@@ -208,7 +204,6 @@ public class SuggestionCommands {
         }
 
         long requesterId = interaction.getUser().getIdLong();
-        String requesterName = interaction.getUser().getEffectiveName();
 
         CommandReplies.finish(factory.firstMessage(thread), hook, "check the review request for " + thread.getId(),
             "Couldn't check that suggestion. Please try again later.", firstMessage -> {
@@ -228,8 +223,7 @@ public class SuggestionCommands {
                 }
 
                 reviewChannel.get()
-                    .sendMessageEmbeds(reviewEmbed(freshSuggestion, firstMessage.get(), thread, requesterName))
-                    .addComponents(ActionRow.of(reviewButtons(suggestion.get().getThreadId(), config.get().getEmojiConfig())))
+                    .sendMessage(ReviewCard.pending(freshSuggestion, firstMessage.get(), thread.getAppliedTags(), config.get().getEmojiConfig()))
                     .queue(sent -> {
                         lastReviewRequests.put(thread.getId(), clock.millis());
                         hook.deleteOriginal().queue();
@@ -290,6 +284,7 @@ public class SuggestionCommands {
 
         interaction.deferEdit().queue();
         InteractionHook hook = interaction.getHook();
+        Decision decision = new Decision(hook, interaction.getMessage(), interaction.getUser().getId());
 
         ThreadChannel thread = threadById(threadId);
         if (thread == null) {
@@ -306,15 +301,15 @@ public class SuggestionCommands {
         }
 
         switch (action) {
-            case "accept" -> accept(hook, thread, greenlitTag.get(), suggestionConfig);
+            case "accept" -> accept(decision, thread, greenlitTag.get(), suggestionConfig);
             case "deny" -> {
                 thread.sendMessage(DENIED_MESSAGE).queue();
-                markReviewed(hook, false, action);
+                markReviewed(decision, ReviewCard.Outcome.DENIED, action);
             }
             case "lock" -> thread.getManager().setLocked(true).queue(locked -> {
                 followUp(hook, "Thread locked!");
                 thread.sendMessage(LOCKED_MESSAGE).queue();
-                markReviewed(hook, false, action);
+                markReviewed(decision, ReviewCard.Outcome.LOCKED, action);
             }, failure -> {
                 CommandReplies.logFailure("Failed to lock suggestion " + threadId + " from a review request", failure);
                 followUp(hook, "Unable to lock the thread. Please check my permissions and try again.");
@@ -323,7 +318,8 @@ public class SuggestionCommands {
         }
     }
 
-    private void accept(InteractionHook hook, ThreadChannel thread, ForumTag greenlitTag, SuggestionConfig suggestionConfig) {
+    private void accept(Decision decision, ThreadChannel thread, ForumTag greenlitTag, SuggestionConfig suggestionConfig) {
+        InteractionHook hook = decision.hook();
         if (DiscordUtils.hasTagByName(thread, suggestionConfig.getGreenlitTag()) || DiscordUtils.hasTagByName(thread, suggestionConfig.getReviewedTag())) {
             followUp(hook, "This suggestion has already been greenlit or reviewed!");
             return;
@@ -354,7 +350,7 @@ public class SuggestionCommands {
                     "Couldn't greenlight the suggestion. Please try again.", done -> {
                         suggestions.requestUpdate(thread);
                         thread.sendMessage(GREENLIT_MESSAGE).queue();
-                        markReviewed(hook, true, "accept");
+                        markReviewed(decision, ReviewCard.Outcome.GREENLIT, "accept");
                     });
             });
     }
@@ -380,30 +376,26 @@ public class SuggestionCommands {
         return manager.submit().thenApply(ignored -> null);
     }
 
-    private void markReviewed(InteractionHook hook, boolean greenlit, String action) {
-        hook.editOriginalComponents(ActionRow.of(
-            (greenlit ? Button.success(REVIEW_PREFIX + "-completed", "Greenlit") : Button.danger(REVIEW_PREFIX + "-completed", "Denied")).asDisabled()
-        )).queue();
+    private void markReviewed(Decision decision, ReviewCard.Outcome outcome, String action) {
         PrometheusMetrics.REVIEW_REQUESTS.labels(action).inc();
+
+        if (!decision.card().isUsingComponentsV2()) {
+            // Requests sent before the card used Components V2 keep their embed
+            decision.hook().editOriginalComponents(ActionRow.of(outcome.button())).queue();
+            return;
+        }
+
+        Container card = decision.card().getComponents().getFirst().asContainer();
+        decision.hook().editOriginal(ReviewCard.decided(card, outcome, decision.reviewerId(), clock.instant(), config.get().getEmojiConfig()))
+            .queue(null, failure -> CommandReplies.logFailure("Failed to show the decision on review request " + decision.card().getId(), failure));
+    }
+
+    /** A pressed review button: the message it's on, and who pressed it. */
+    private record Decision(InteractionHook hook, Message card, String reviewerId) {
     }
 
     private static void followUp(InteractionHook hook, String message) {
         hook.sendMessage(message).setEphemeral(true).queue();
-    }
-
-    private static MessageEmbed reviewEmbed(Suggestion suggestion, Message firstMessage, ThreadChannel thread, String requesterName) {
-        return new EmbedBuilder()
-            .setAuthor(String.format("Greenlit Review Request from %s", requesterName))
-            .setTitle(suggestion.getThreadName(), firstMessage.getJumpUrl())
-            .setDescription(firstMessage.getContentRaw())
-            .setColor(Color.GRAY)
-            .setFooter(String.format("ID: %s", suggestion.getThreadId()))
-            .addField("Agrees", String.valueOf(suggestion.getAgrees()), true)
-            .addField("Disagrees", String.valueOf(suggestion.getDisagrees()), true)
-            .addField("Neutrals", String.valueOf(suggestion.getNeutrals()), true)
-            .addField("Tags", thread.getAppliedTags().stream().map(ForumTag::getName).collect(Collectors.joining(", ")), false)
-            .addField("Created", DiscordTimestamp.toRelativeTimestamp(firstMessage.getTimeCreated().toInstant().toEpochMilli()), false)
-            .build();
     }
 
     static List<Button> reviewButtons(String threadId, EmojiConfig emojiConfig) {
