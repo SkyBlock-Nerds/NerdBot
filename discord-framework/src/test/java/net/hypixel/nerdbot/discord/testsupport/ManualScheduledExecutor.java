@@ -46,6 +46,11 @@ public final class ManualScheduledExecutor extends AbstractExecutorService imple
             .toList();
     }
 
+    /** The test clock's current time. */
+    public synchronized Duration elapsed() {
+        return now;
+    }
+
     @Override
     public synchronized ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
         rejectIfShutdown();

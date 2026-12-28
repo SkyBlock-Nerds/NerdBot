@@ -50,7 +50,7 @@ public class SuggestionListings {
         if (matching.isEmpty()) {
             hook.editOriginal(suggestions.isInitialized()
                 ? "No suggestions found matching that filter!"
-                : "Suggestions are still loading, please try again in a minute.").queue();
+                : "Suggestions are still loading; partial results may be available. Please try again shortly.").queue();
             return;
         }
 

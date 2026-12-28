@@ -27,6 +27,10 @@ import net.hypixel.nerdbot.marmalade.json.DataSerialization;
 import net.hypixel.nerdbot.marmalade.json.JsonUtils;
 import net.hypixel.nerdbot.marmalade.storage.database.Database;
 import net.hypixel.nerdbot.marmalade.storage.repository.Repository;
+import net.hypixel.nerdbot.marmalade.discord.DiscordRejectionInterceptor;
+import net.hypixel.nerdbot.marmalade.resilience.DiscordRejectionCounter;
+import okhttp3.OkHttpClient;
+import net.dv8tion.jda.internal.utils.IOUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -70,6 +74,7 @@ public abstract class AbstractDiscordBot implements DiscordBot {
     private List<BotFeature> features = Collections.emptyList();
     private volatile ScheduledExecutorService featureScheduler;
     private final AtomicBoolean shuttingDown = new AtomicBoolean();
+    private final DiscordRejectionCounter discordRejections = new DiscordRejectionCounter(java.time.Clock.systemUTC());
 
     static final String FEATURE_PACKAGE_PREFIX = "net.hypixel.nerdbot.";
     static final int FEATURE_THREADS = 4;
@@ -141,8 +146,24 @@ public abstract class AbstractDiscordBot implements DiscordBot {
     /**
      * Hook to customise the JDA builder before it's built.
      * Called during bot creation before JDA is initialized.
+     * A subclass which replaces the HTTP client or its builder must add the Discord rejection
+     * interceptor again.
      */
     protected void customizeBuilder(@NotNull JDABuilder builder) {
+    }
+
+    /** The process-wide Discord rejection counter used by the default HTTP client customisation. */
+    protected final DiscordRejectionCounter getDiscordRejections() {
+        return discordRejections;
+    }
+
+    private void configureDiscordHttpClient(JDABuilder builder) {
+        builder.setHttpClientBuilder(discordHttpClientBuilder(discordRejections));
+    }
+
+    /** JDA's normal HTTP defaults, with the process-wide rejection counter added. */
+    static OkHttpClient.Builder discordHttpClientBuilder(DiscordRejectionCounter counter) {
+        return IOUtil.newHttpClientBuilder().addInterceptor(new DiscordRejectionInterceptor(counter));
     }
 
     /**
@@ -175,6 +196,7 @@ public abstract class AbstractDiscordBot implements DiscordBot {
         }
 
         configureMemoryUsage(builder);
+        configureDiscordHttpClient(builder);
         customizeBuilder(builder);
 
         jda = builder.build();

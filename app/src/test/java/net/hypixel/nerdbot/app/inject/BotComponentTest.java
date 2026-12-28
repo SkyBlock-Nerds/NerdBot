@@ -16,6 +16,7 @@ import net.hypixel.nerdbot.discord.cache.MessageCache;
 import net.hypixel.nerdbot.discord.testsupport.Fakes;
 import net.hypixel.nerdbot.marmalade.storage.database.Database;
 import net.hypixel.nerdbot.marmalade.storage.database.repository.PunishmentRepository;
+import net.hypixel.nerdbot.marmalade.resilience.DiscordRejectionCounter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +43,7 @@ class BotComponentTest {
 
     // No URI, so no connection and no repositories registered
     private final BotComponent component = DaggerBotComponent.factory().create(Fakes.of(JDA.class, Map.of()), new Database(null, null), Fakes.of(BotState.class, Map.of()),
-        new ResourcePackService(new PackRepository()));
+        new ResourcePackService(new PackRepository()), new DiscordRejectionCounter(java.time.Clock.systemUTC()));
 
     @Test
     void registersEveryClassWithSlashHandlersExactlyOnce() {
