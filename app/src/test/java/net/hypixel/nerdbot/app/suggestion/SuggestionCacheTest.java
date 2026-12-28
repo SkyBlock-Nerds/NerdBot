@@ -219,7 +219,7 @@ class SuggestionCacheTest {
     }
 
     private void forum(String id, List<ThreadChannel> active, CompletableFuture<List<ThreadChannel>> archived) {
-        ThreadChannelPaginationAction archivedAction = recorder.fake(ThreadChannelPaginationAction.class, Map.of("takeAsync", archived));
+        ThreadChannelPaginationAction archivedAction = recorder.fake(ThreadChannelPaginationAction.class, Map.of("takeUntilAsync", archived));
         forums.put(id, Fakes.of(ForumChannel.class, Map.of(
             "getId", id,
             "getName", "forum " + id,
