@@ -29,7 +29,7 @@
         <dependency>
             <groupId>com.github.Aerhhh</groupId>
             <artifactId>SlashCommands</artifactId>
-            <version>dcec9d0d91</version>
+            <version>9cfaa7e234</version>
         </dependency>
         <dependency>
             <groupId>ch.qos.logback</groupId>
