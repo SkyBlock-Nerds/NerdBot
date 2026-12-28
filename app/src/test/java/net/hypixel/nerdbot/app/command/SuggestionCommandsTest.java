@@ -3,7 +3,6 @@ package net.hypixel.nerdbot.app.command;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
-import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -11,9 +10,14 @@ import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.forums.ForumTag;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.container.Container;
+import net.dv8tion.jda.api.components.textdisplay.TextDisplay;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
+import net.dv8tion.jda.api.utils.messages.MessageCreateData;
+import net.dv8tion.jda.api.utils.messages.MessageEditData;
 import net.hypixel.nerdbot.app.command.util.CommandReplies;
 import net.hypixel.nerdbot.app.command.util.PanelId;
 import net.hypixel.nerdbot.app.command.util.SuggestionListings;
@@ -39,6 +43,7 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -89,7 +94,7 @@ class SuggestionCommandsTest {
         suggestionConfig.getReviewRequestConfig().setMinimumSuggestionAge(Duration.ofDays(1).toMillis());
         suggestionConfig.getReviewRequestConfig().setEnforceGreenlitRatio(false);
 
-        reviewChannel = recorder.fake(TextChannel.class, Map.of("sendMessageEmbeds", (CallRecorder.Answer) args ->
+        reviewChannel = recorder.fake(TextChannel.class, Map.of("sendMessage", (CallRecorder.Answer) args ->
             recorder.fake(MessageCreateAction.class, Map.of("queue", (CallRecorder.Answer) queueArgs -> {
                 if (reviewSendSucceeds && queueArgs.length > 0 && queueArgs[0] != null) {
                     consumer(queueArgs[0]).accept(null);
@@ -172,12 +177,21 @@ class SuggestionCommandsTest {
     @Nested
     class RequestReview {
 
+        private List<MessageCreateData> sentCards() {
+            return recorder.calls("sendMessage").stream().map(call -> call.arg(0))
+                .filter(MessageCreateData.class::isInstance).map(MessageCreateData.class::cast).toList();
+        }
+
         @Test
         void aGoodRequestIsSentWithButtonsAndStartsTheCooldown() {
             commands.requestReview(slash(AUTHOR), inThread());
 
-            MessageEmbed embed = (MessageEmbed) recorder.last("sendMessageEmbeds").arg(0);
-            assertEquals("Greenlit Review Request from Author", embed.getAuthor().getName());
+            MessageCreateData card = sentCards().getFirst();
+            assertTrue(card.isUsingComponentsV2());
+            assertTrue(card.getEmbeds().isEmpty());
+            Container container = card.getComponents().getFirst().asContainer();
+            assertEquals(List.of("suggestion-review-accept-42", "suggestion-review-deny-42", "suggestion-review-lock-42"),
+                container.getComponents().getLast().asActionRow().getButtons().stream().map(Button::getCustomId).filter(Objects::nonNull).toList());
             assertTrue(recorder.called("deleteOriginal"));
             assertEquals(SuggestionCommands.SENT_FOR_REVIEW, recorder.last("sendMessage").arg(0));
 
@@ -192,7 +206,7 @@ class SuggestionCommandsTest {
             commands.requestReview(slash(AUTHOR), inThread());
 
             assertEquals("You need at least 2 agrees to request a review!", DiscordFakes.lastEditText(recorder));
-            assertFalse(recorder.called("sendMessageEmbeds"));
+            assertTrue(sentCards().isEmpty());
         }
 
         @Test
@@ -205,7 +219,7 @@ class SuggestionCommandsTest {
 
             suggestionConfig.getReviewRequestConfig().setChannelId(REVIEW_CHANNEL);
             commands.requestReview(slash(AUTHOR), inThread());
-            assertTrue(recorder.called("sendMessageEmbeds"));
+            assertEquals(1, sentCards().size());
         }
 
         @Test
@@ -311,6 +325,32 @@ class SuggestionCommandsTest {
         }
 
         @Test
+        void aDecisionUpdatesTheWholeCardAndKeepsItComponentsV2() {
+            for (Map.Entry<String, String> decision : Map.of("accept", "Greenlit", "deny", "Denied", "lock", "Locked").entrySet()) {
+                commands.review(cardButton(decision.getKey()));
+
+                MessageEditData edit = (MessageEditData) recorder.last("editOriginal").arg(0);
+                assertTrue(edit.isUsingComponentsV2());
+                Container card = edit.getComponents().getFirst().asContainer();
+                TextDisplay status = (TextDisplay) card.getComponents().stream()
+                    .filter(component -> component.getUniqueId() == ReviewCard.STATUS_ID).findFirst().orElseThrow();
+                assertTrue(status.getContent().contains("**" + decision.getValue() + "** by <@1> <t:" + NOW.toEpochSecond() + ":R>"), status.getContent());
+            }
+
+            assertEquals(3, recorder.calls("editOriginal").size());
+            assertFalse(recorder.called("editOriginalComponents"), "replacing only the buttons would remove the rest of the card");
+        }
+
+        @Test
+        void requestsSentAsEmbedsOnlyHaveTheirButtonsReplaced() {
+            commands.review(button("lock"));
+
+            ActionRow row = DiscordFakes.lastCallItems(recorder, "editOriginalComponents", ActionRow.class).getFirst();
+            assertEquals(List.of("Locked"), row.getButtons().stream().map(Button::getLabel).toList());
+            assertFalse(recorder.called("editOriginal"));
+        }
+
+        @Test
         void aFailedLockDoesNotShowTheExceptionAndLeavesTheButtons() {
             thread = suggestionThread(List.of(), false);
 
@@ -381,6 +421,18 @@ class SuggestionCommandsTest {
 
         private ButtonInteraction button(String action) {
             return button(action, true);
+        }
+
+        /** A button on a request sent as a Components V2 card; the plain {@code button} is on an older embed. */
+        private ButtonInteraction cardButton(String action) {
+            Message first = firstMessage(THREAD, AUTHOR, NOW.minusDays(3));
+            MessageCreateData sent = ReviewCard.pending(Suggestion.of(thread, Suggestion.ChannelType.NORMAL, first, config), first, List.of(),
+                config.getEmojiConfig());
+            return recorder.fake(ButtonInteraction.class, Map.of(
+                "getComponentId", "suggestion-review-" + action + "-" + THREAD,
+                "getUser", DiscordFakes.user("1"),
+                "getMessage", Fakes.of(Message.class, Map.of("isUsingComponentsV2", true, "getComponents", sent.getComponents())),
+                "getMember", Fakes.of(Member.class, Map.of("hasPermission", true))));
         }
 
         private ButtonInteraction button(String action, boolean staff) {
