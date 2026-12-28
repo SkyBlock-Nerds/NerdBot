@@ -115,7 +115,7 @@ public class ExportCommands {
     }
 
     @SlashCommand(name = PARENT_COMMAND, subcommand = "greenlit", description = "Exports all greenlit forum posts into a CSV file", guildOnly = true, defaultMemberPermissions = {"MANAGE_CHANNEL", "MANAGE_THREADS"}, requiredPermissions = {"MANAGE_CHANNEL", "MANAGE_THREADS"})
-    public void exportGreenlitThreads(SlashCommandInteractionEvent event, @SlashOption(description = "Disregards any post before this UNIX timestamp (Default: 0)", required = false) long suggestionsAfter) {
+    public void exportGreenlitThreads(SlashCommandInteractionEvent event, @SlashOption(description = "Disregards any post before this UNIX timestamp (Default: 0)", required = false) Integer suggestionsAfter) {
         exportGreenlit(event, suggestionsAfter);
     }
 
@@ -156,12 +156,17 @@ public class ExportCommands {
             .map(text -> ExportFile.of("export-roles", "csv", clock.instant(), text)));
     }
 
-    void exportGreenlit(IReplyCallback interaction, long suggestionsAfter) {
+    void exportGreenlit(IReplyCallback interaction, @Nullable Integer suggestionsAfter) {
         InteractionHook hook = CommandReplies.deferPrivately(interaction);
+        if (suggestionsAfter != null && suggestionsAfter < 0) {
+            hook.editOriginal("The UNIX timestamp cannot be negative.").queue();
+            return;
+        }
+        long suggestionsAfterMillis = suggestionsAfter == null ? 0 : suggestionsAfter.longValue() * 1_000;
 
         CommandReplies.finish(greenlit.loadAllSaved(), hook, "export greenlit suggestions", FILE_FAILED, messages -> {
-            Optional<String> csv = greenlitCsv(messages, suggestionsAfter);
-            log.info("Exporting greenlit suggestions created after {} ({} stored)", suggestionsAfter, messages.size());
+            Optional<String> csv = greenlitCsv(messages, suggestionsAfterMillis);
+            log.info("Exporting greenlit suggestions created after {} ({} stored)", suggestionsAfterMillis, messages.size());
             if (csv.isEmpty()) {
                 hook.editOriginal("No suggestions were greenlit").queue();
                 return;

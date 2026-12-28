@@ -6,6 +6,10 @@ import net.aerh.imagegenerator.pack.PackRepository;
 import net.aerh.imagegenerator.tools.SearchResult;
 import net.aerh.imagegenerator.tools.pack.ResourcePackService;
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.interactions.AutoCompleteQuery;
@@ -138,6 +142,17 @@ class GeneratorCommandsTest {
         assertEquals(true, recorder.last("setEphemeral").arg(0));
         assertFalse(recorder.called("editOriginal"));
         assertEquals(List.of(), users.cachedIds());
+    }
+
+    @Test
+    void wrongChannelNamesOnlyConfiguredChannelsTheMemberCanSee() {
+        GuildChannel visible = Fakes.of(GuildChannel.class, Map.of("getAsMention", "<#300>"));
+        GuildChannel hidden = Fakes.of(GuildChannel.class, Map.of("getAsMention", "<#301>"));
+        Guild guild = Fakes.of(Guild.class, Map.of("getGuildChannelById", (CallRecorder.Answer) args -> "300".equals(args[0]) ? visible : hidden));
+        Member member = Fakes.of(Member.class, Map.of("hasPermission", (CallRecorder.Answer) args -> args[0] == visible));
+
+        assertEquals(GeneratorCommands.WRONG_CHANNEL_MESSAGE + " Please use <#300>.",
+            GeneratorCommands.wrongChannelMessage(new String[]{"300", "301"}, guild, member));
     }
 
     @Test

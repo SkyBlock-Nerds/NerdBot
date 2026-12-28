@@ -245,6 +245,17 @@ class ReminderCommandsTest {
         }
 
         @Test
+        void aClosedDmStillSavesTheReminderAndExplainsTheChannelFallback() {
+            sender.confirmationsSucceed(false);
+
+            commands.submit(modal(USER, "2h", "water the plants", textChannel(true, true)));
+
+            assertEquals(1, store.size());
+            assertTrue(lastEditText().contains("I can't DM you"));
+            assertTrue(lastEditText().contains("only get a ping in this channel"));
+        }
+
+        @Test
         void badInputShowsTheReason() {
             commands.submit(modal(USER, "0s", "water the plants", textChannel(true, true)));
 
