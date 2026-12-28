@@ -36,7 +36,11 @@ import net.aerh.slashcommands.api.annotations.SlashAutocompleteHandler;
 import net.aerh.slashcommands.api.annotations.SlashCommand;
 import net.aerh.slashcommands.api.annotations.SlashComponentHandler;
 import net.aerh.slashcommands.api.annotations.SlashOption;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
@@ -63,6 +67,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -660,7 +665,7 @@ public class GeneratorCommands {
 
     private Optional<Started> start(SlashCommandInteraction event, @Nullable Boolean hidden) {
         if (!inGeneratorChannel(event.getChannelId())) {
-            event.reply(WRONG_CHANNEL_MESSAGE).setEphemeral(true).queue();
+            event.reply(wrongChannelMessage(config.get().getChannelConfig().getGenChannelIds(), event.getGuild(), event.getMember())).setEphemeral(true).queue();
             log.warn("Blocked generator command '{}' from user {} in channel {}", event.getCommandString(), event.getUser().getId(), event.getChannelId());
             return Optional.empty();
         }
@@ -675,6 +680,25 @@ public class GeneratorCommands {
     private boolean inGeneratorChannel(String channelId) {
         String[] allowed = config.get().getChannelConfig().getGenChannelIds();
         return allowed == null || allowed.length == 0 || Arrays.asList(allowed).contains(channelId);
+    }
+
+    static String wrongChannelMessage(@Nullable String[] allowed, @Nullable Guild guild, @Nullable Member member) {
+        if (allowed == null || guild == null || member == null) {
+            return WRONG_CHANNEL_MESSAGE;
+        }
+
+        List<String> visible = new ArrayList<>();
+        for (String channelId : allowed) {
+            try {
+                GuildChannel channel = guild.getGuildChannelById(channelId);
+                if (channel != null && member.hasPermission(channel, Permission.VIEW_CHANNEL)) {
+                    visible.add(channel.getAsMention());
+                }
+            } catch (RuntimeException ignored) {
+                // A deleted or malformed configured channel isn't useful to the member
+            }
+        }
+        return visible.isEmpty() ? WRONG_CHANNEL_MESSAGE : WRONG_CHANNEL_MESSAGE + " Please use " + String.join(" or ", visible) + ".";
     }
 
     /** The generator works without a record, but every member should have one, so a missing one is logged as the bug it is. */

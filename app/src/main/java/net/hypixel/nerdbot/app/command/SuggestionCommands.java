@@ -212,7 +212,8 @@ public class SuggestionCommands {
 
         CommandReplies.finish(factory.firstMessage(thread), hook, "check the review request for " + thread.getId(),
             "Couldn't check that suggestion. Please try again later.", firstMessage -> {
-                Optional<String> problem = reviewProblem(suggestion.get(), firstMessage, requesterId, suggestionConfig.getGreenlitRatio(), reviewConfig, clock.millis());
+                Suggestion freshSuggestion = Suggestion.of(thread, suggestion.get().getChannelType(), firstMessage.orElse(null), config.get());
+                Optional<String> problem = reviewProblem(freshSuggestion, firstMessage, requesterId, suggestionConfig.getGreenlitRatio(), reviewConfig, clock.millis());
                 if (problem.isPresent()) {
                     hook.editOriginal(problem.get()).queue();
                     return;
@@ -227,7 +228,7 @@ public class SuggestionCommands {
                 }
 
                 reviewChannel.get()
-                    .sendMessageEmbeds(reviewEmbed(suggestion.get(), firstMessage.get(), thread, requesterName))
+                    .sendMessageEmbeds(reviewEmbed(freshSuggestion, firstMessage.get(), thread, requesterName))
                     .addActionRow(reviewButtons(suggestion.get().getThreadId(), config.get().getEmojiConfig()))
                     .queue(sent -> {
                         lastReviewRequests.put(thread.getId(), clock.millis());
@@ -254,7 +255,7 @@ public class SuggestionCommands {
 
         int threshold = reviewConfig.getThreshold();
         if (suggestion.getAgrees() < threshold) {
-            return Optional.of(String.format("You need at least %d agrees to request a review!", threshold));
+            return Optional.of(String.format("You need at least %d %s to request a review!", threshold, threshold == 1 ? "agree" : "agrees"));
         }
 
         long age = nowMillis - firstMessage.get().getTimeCreated().toInstant().toEpochMilli();

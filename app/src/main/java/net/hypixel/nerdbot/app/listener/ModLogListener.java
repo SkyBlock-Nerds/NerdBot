@@ -7,6 +7,7 @@ import net.dv8tion.jda.api.entities.Invite;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.entities.MessageType;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
@@ -189,13 +190,18 @@ public class ModLogListener {
     @SubscribeEvent
     public void onMessageDelete(MessageDeleteEvent event) {
         if (event.isFromGuild() && guildScope.isMainGuild(event.getGuild())) {
-            messageDeleted(event.getMessageId(), event.getGuildChannel());
+            messageDeleted(event.getMessageId(), event.getGuildChannel(), event.getJDA().getSelfUser().getId());
         }
     }
 
     void messageDeleted(String messageId, GuildMessageChannel channel) {
+        messageDeleted(messageId, channel, null);
+    }
+
+    void messageDeleted(String messageId, GuildMessageChannel channel, @Nullable String selfUserId) {
         // Taken out even when it won't be logged, so the cache doesn't hold deleted messages
         messageCache.remove(messageId)
+            .filter(message -> !isOwnPinNotice(message, selfUserId))
             .filter(message -> visibleToModerators(channel))
             .ifPresent(message -> {
                 User author = message.getAuthor();
@@ -213,6 +219,10 @@ public class ModLogListener {
 
                 logChannel.send(embed.build());
             });
+    }
+
+    static boolean isOwnPinNotice(Message message, @Nullable String selfUserId) {
+        return selfUserId != null && selfUserId.equals(message.getAuthor().getId()) && message.getType() == MessageType.CHANNEL_PINNED_ADD;
     }
 
     @SubscribeEvent

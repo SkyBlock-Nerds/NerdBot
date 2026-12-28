@@ -5,6 +5,7 @@ import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Invite;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.entities.MessageType;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -92,6 +93,18 @@ class ModLogListenerTest {
         listener.messageDeleted("5", channel);
 
         assertEquals("None", fields(logged.getFirst()).get("Content"));
+    }
+
+    @Test
+    void theBotsOwnPinNoticeIsNotLoggedWhenPinListenerDeletesIt() {
+        Message notice = Fakes.of(Message.class, Map.of("getId", "5", "getAuthor", user("bot", true), "getType", MessageType.CHANNEL_PINNED_ADD,
+            "getContentRaw", "", "getContentDisplay", ""));
+        cache(notice);
+
+        listener.messageDeleted("5", channel, "bot");
+
+        assertTrue(logged.isEmpty());
+        assertEquals(Optional.empty(), messageCache.get("5"));
     }
 
     @Test

@@ -145,6 +145,16 @@ class SuggestionCommandsTest {
         }
 
         @Test
+        void oneAgreeUsesTheSingular() {
+            suggestionConfig.getReviewRequestConfig().setThreshold(1);
+
+            assertEquals("You need at least 1 agree to request a review!",
+                SuggestionCommands.reviewProblem(Suggestion.of(thread, Suggestion.ChannelType.NORMAL,
+                    firstMessage(THREAD, AUTHOR, NOW.minusDays(3)), config), Optional.of(firstMessage(THREAD, AUTHOR, NOW.minusDays(3))), AUTHOR,
+                    suggestionConfig.getGreenlitRatio(), suggestionConfig.getReviewRequestConfig(), NOW.toInstant().toEpochMilli()).orElseThrow());
+        }
+
+        @Test
         void theRatioOnlyCountsWhenEnforced() {
             suggestionConfig.setGreenlitRatio(90);
             assertEquals(Optional.empty(), problem(Optional.of(firstMessage(THREAD, AUTHOR, NOW.minusDays(3))), AUTHOR));
@@ -173,6 +183,16 @@ class SuggestionCommandsTest {
 
             commands.requestReview(slash(AUTHOR), inThread());
             assertEquals("You cannot request another review on this thread yet!", DiscordFakes.lastEditText(recorder));
+        }
+
+        @Test
+        void reviewUsesVotesFromTheFreshlyFetchedMessage() {
+            factory.firstMessage(String.valueOf(THREAD), firstMessage(THREAD, AUTHOR, NOW.minusDays(3), reaction(AGREE, 1)));
+
+            commands.requestReview(slash(AUTHOR), inThread());
+
+            assertEquals("You need at least 2 agrees to request a review!", DiscordFakes.lastEditText(recorder));
+            assertFalse(recorder.called("sendMessageEmbeds"));
         }
 
         @Test

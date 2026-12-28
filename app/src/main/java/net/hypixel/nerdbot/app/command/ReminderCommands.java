@@ -212,7 +212,10 @@ public class ReminderCommands {
             switch (result) {
                 case CreateResult.Created created -> hook.editOriginal("✅ Successfully created reminder for "
                     + DiscordTimestamp.toLongDateTime(created.reminder().getTime()) + "!\n\n"
-                    + "📱 Use `/reminders view` to view and manage all your reminders.").queue();
+                    + (created.confirmationSent()
+                        ? "📱 Use `/reminders view` to view and manage all your reminders."
+                        : "⚠️ I can't DM you. Turn on DMs to receive reminders privately; otherwise you'll only get a ping in this channel."))
+                    .queue();
                 case CreateResult.Rejected rejected -> hook.editOriginal(rejected.reason()).queue();
             }
         });

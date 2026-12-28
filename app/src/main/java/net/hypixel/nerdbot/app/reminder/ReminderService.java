@@ -17,7 +17,7 @@ public class ReminderService {
 
     public sealed interface CreateResult {
 
-        record Created(Reminder reminder) implements CreateResult {
+        record Created(Reminder reminder, boolean confirmationSent) implements CreateResult {
         }
 
         /** The input can't make a reminder; {@code reason} is shown to the user as is. */
@@ -68,14 +68,14 @@ public class ReminderService {
         }
 
         Reminder reminder = new Reminder(description, time.get().toEpochMilli(), channelId, userId);
-        return store.save(reminder).thenApply(acknowledged -> {
+        return store.save(reminder).thenCompose(acknowledged -> {
             if (!acknowledged) {
                 throw new IllegalStateException("Database did not acknowledge reminder " + reminder.getUuid());
             }
 
             scheduler.schedule(reminder);
-            sender.confirmCreated(reminder);
-            return new CreateResult.Created(reminder);
+            return sender.confirmCreated(reminder)
+                .handle((confirmationSent, failure) -> new CreateResult.Created(reminder, failure == null && Boolean.TRUE.equals(confirmationSent)));
         });
     }
 

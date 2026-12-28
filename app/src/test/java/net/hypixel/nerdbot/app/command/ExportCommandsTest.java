@@ -29,6 +29,7 @@ import net.hypixel.nerdbot.marmalade.storage.database.model.user.stats.ChannelAc
 import net.hypixel.nerdbot.marmalade.storage.database.model.user.stats.MojangProfile;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,6 +44,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -86,6 +88,32 @@ class ExportCommandsTest {
 
         MessageEditData sent = assertInstanceOf(MessageEditData.class, recorder.last("editOriginal").arg(0));
         assertTrue(sent.getFiles().getFirst().getName().startsWith("export-greenlit-"));
+    }
+
+    @Test
+    void greenlitExportConvertsUnixSecondsToStoredMilliseconds() throws Exception {
+        greenlit.loads(CompletableFuture.completedFuture(List.of(greenlit(1_000, "Old", List.of()), greenlit(5_000, "New", List.of()))));
+
+        commands.exportGreenlit(DiscordFakes.slash(recorder, "1"), 2);
+
+        MessageEditData sent = assertInstanceOf(MessageEditData.class, recorder.last("editOriginal").arg(0));
+        assertFalse(new String(sent.getFiles().getFirst().getData().readAllBytes(), StandardCharsets.UTF_8).contains("Old"));
+    }
+
+    @Test
+    void greenlitExportRejectsNegativeUnixSeconds() {
+        commands.exportGreenlit(DiscordFakes.slash(recorder, "1"), -1);
+
+        assertEquals("The UNIX timestamp cannot be negative.", DiscordFakes.lastEditText(recorder));
+    }
+
+    @Test
+    void greenlitExportTreatsAMissingOptionalTimestampAsEverything() {
+        greenlit.loads(CompletableFuture.completedFuture(List.of(greenlit(1_000, "Old", List.of()))));
+
+        commands.exportGreenlit(DiscordFakes.slash(recorder, "1"), null);
+
+        assertTrue(recorder.called("editOriginal"));
     }
 
     @Test
