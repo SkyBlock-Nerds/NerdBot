@@ -4,6 +4,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
@@ -119,11 +120,21 @@ public class RestrictedChannelGroups {
     }
 
     private boolean place(ChannelConfig channelConfig, GuildChannel channel) {
-        Set<String> roleIds = rolesThatCanView(channel);
-        RoleRestrictedChannelGroup target = roleIds.isEmpty() ? null : findGroup(channelConfig, roleIds);
+        if (isHiddenFromBot(channel)) {
+            log.debug("Leaving channel {} in its groups because it is hidden from the bot", channel.getId());
+            return false;
+        }
+
         List<RoleRestrictedChannelGroup> containing = channelConfig.getRoleRestrictedChannelGroups().stream()
             .filter(group -> Arrays.asList(group.getChannelIds()).contains(channel.getId()))
             .toList();
+        if (!containing.isEmpty() && inheritsFromHiddenParent(channel)) {
+            log.debug("Leaving channel {} ({}) in its groups because its parent is hidden from the bot", channel.getName(), channel.getId());
+            return false;
+        }
+
+        Set<String> roleIds = rolesThatCanView(channel);
+        RoleRestrictedChannelGroup target = roleIds.isEmpty() ? null : findGroup(channelConfig, roleIds);
 
         boolean alreadyPlaced = roleIds.isEmpty() ? containing.isEmpty() : target != null && containing.equals(List.of(target));
         if (alreadyPlaced) {
@@ -141,6 +152,19 @@ public class RestrictedChannelGroups {
         group.setChannelIds(channelIds);
         log.info("Added channel {} ({}) to role-restricted group '{}'", channel.getName(), channel.getId(), group.getDisplayName());
         return true;
+    }
+
+    /** Whether a private channel's roles partly come from a parent whose roles the bot can't read. */
+    private static boolean inheritsFromHiddenParent(GuildChannel channel) {
+        return channel instanceof StandardGuildChannel standard
+            && standard.getParentCategory() != null
+            && isHiddenFromBot(standard.getParentCategory())
+            && ChannelAccess.isHiddenFromEveryone(channel.getPermissionContainer());
+    }
+
+    /** Discord still sends channels the bot can't view, but without their role overrides, so they look like nobody is allowed in. */
+    private static boolean isHiddenFromBot(GuildChannel channel) {
+        return !channel.getGuild().getSelfMember().hasPermission(channel, Permission.VIEW_CHANNEL);
     }
 
     /** Removes the channels from every group. Groups left empty stay until the caller drops them. */

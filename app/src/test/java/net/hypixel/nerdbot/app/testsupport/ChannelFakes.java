@@ -2,6 +2,7 @@ package net.hypixel.nerdbot.app.testsupport;
 
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.PermissionOverride;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
@@ -15,8 +16,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * A guild whose channels hide or show themselves through permission overrides, for code that
@@ -27,9 +30,13 @@ public final class ChannelFakes {
     private final Role everyone = role("0", "@everyone");
     private final Map<String, Role> roles = new HashMap<>(Map.of("0", everyone));
     private final List<GuildChannel> channels = new ArrayList<>();
+    private final Set<String> channelIdsHiddenFromBot = new HashSet<>();
+    private final Member selfMember = Fakes.of(Member.class, Map.of(
+        "hasPermission", (CallRecorder.Answer) args -> !channelIdsHiddenFromBot.contains(((GuildChannel) args[0]).getId())));
     private final Guild guild = Fakes.of(Guild.class, Map.of(
         "getPublicRole", everyone,
         "getRoleById", (CallRecorder.Answer) args -> roles.get(String.valueOf(args[0])),
+        "getSelfMember", selfMember,
         "getChannels", (CallRecorder.Answer) args -> List.copyOf(channels)));
 
     public Guild guild() {
@@ -50,6 +57,17 @@ public final class ChannelFakes {
     /** A text channel @everyone can't see, which {@code allowed} can. */
     public TextChannel hiddenChannel(String id, Role... allowed) {
         return textChannel(id, ChannelType.TEXT, true, List.of(allowed), null);
+    }
+
+    /** A channel Discord still reports, but whose details the bot can no longer see. */
+    public TextChannel channelHiddenFromBot(String id) {
+        TextChannel channel = textChannel(id, ChannelType.TEXT, true, List.of(), null);
+        channelIdsHiddenFromBot.add(id);
+        return channel;
+    }
+
+    public TextChannel publicChannelIn(String id, Category parent) {
+        return textChannel(id, ChannelType.TEXT, false, List.of(), parent);
     }
 
     public TextChannel hiddenChannelIn(String id, Category parent, Role... allowed) {
@@ -79,8 +97,15 @@ public final class ChannelFakes {
         return Fakes.of(Category.class, answers);
     }
 
+    public Category categoryHiddenFromBot(String id) {
+        Category category = hiddenCategory(id);
+        channelIdsHiddenFromBot.add(id);
+        return category;
+    }
+
     public void remove(GuildChannel channel) {
         channels.remove(channel);
+        channelIdsHiddenFromBot.remove(channel.getId());
     }
 
     private Map<String, Object> overrideAnswers(boolean hidden, List<Role> allowed) {
