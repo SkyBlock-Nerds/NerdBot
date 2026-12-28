@@ -1,10 +1,11 @@
 package net.hypixel.nerdbot.app.command;
 
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
-import net.dv8tion.jda.api.interactions.modals.Modal;
+import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.interactions.modals.ModalInteraction;
 import net.hypixel.nerdbot.app.config.GoogleDriveConfig;
 import net.hypixel.nerdbot.app.config.NerdBotConfig;
@@ -15,6 +16,7 @@ import net.hypixel.nerdbot.app.drive.DrivePermissionService.SyncOutcome;
 import net.hypixel.nerdbot.app.drive.DriveSyncSweep;
 import net.hypixel.nerdbot.app.drive.FakeDrivePermissionClient;
 import net.hypixel.nerdbot.app.drive.FakePendingRevocations;
+import net.hypixel.nerdbot.app.testsupport.DiscordFakes.ModalField;
 import net.hypixel.nerdbot.app.testsupport.DiscordFakes;
 import net.hypixel.nerdbot.app.testsupport.FakeDiscordUserStore;
 import net.hypixel.nerdbot.discord.testsupport.CallRecorder;
@@ -81,6 +83,15 @@ class DriveCommandsTest {
         commands.openLinkModal(slash(MEMBER));
 
         assertEquals("drive-email-modal-" + MEMBER, ((Modal) recorder.last("replyModal").arg(0)).getId());
+    }
+
+    @Test
+    void theLinkModalAsksForAnEmail() {
+        commands.openLinkModal(slash(MEMBER));
+
+        assertEquals("Link Google Drive access", ((Modal) recorder.last("replyModal").arg(0)).getTitle());
+        assertEquals(List.of(new ModalField("Google account email", "email", TextInputStyle.SHORT, "you@gmail.com", true, 3, 254)),
+            DiscordFakes.lastModalFields(recorder));
     }
 
     @Test

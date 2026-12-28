@@ -164,7 +164,7 @@ public class RestrictedChannelGroups {
 
     /** Discord still sends channels the bot can't view, but without their role overrides, so they look like nobody is allowed in. */
     private static boolean isHiddenFromBot(GuildChannel channel) {
-        return !channel.getGuild().getSelfMember().hasPermission(channel, Permission.VIEW_CHANNEL);
+        return ChannelAccess.isHiddenFromBot(channel);
     }
 
     /** Removes the channels from every group. Groups left empty stay until the caller drops them. */

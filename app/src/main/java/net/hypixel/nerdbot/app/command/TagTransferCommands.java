@@ -14,11 +14,11 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.interactions.components.ComponentInteraction;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.selections.StringSelectInteraction;
-import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import net.hypixel.nerdbot.app.channel.ForumTagTransfer;
 import net.hypixel.nerdbot.app.channel.LogChannel;
 import net.hypixel.nerdbot.app.command.util.CommandReplies;
@@ -144,9 +144,14 @@ public class TagTransferCommands {
     }
 
     private void showChannels(InteractionHook hook, Guild guild, String userId, @Nullable String notice) {
-        List<ForumChannel> forums = guild.getForumChannels();
+        List<ForumChannel> allForums = guild.getForumChannels();
+        List<ForumChannel> forums = allForums.stream()
+            .filter(forum -> !forum.isObfuscated() && !forum.isDetached())
+            .toList();
         if (forums.isEmpty()) {
-            hook.editOriginal("❌ No forum channels found in this server!").setComponents().queue();
+            hook.editOriginal(allForums.isEmpty()
+                ? "❌ No forum channels found in this server!"
+                : "❌ All forum channels are hidden from the bot, so tags cannot be transferred.").setComponents().queue();
             return;
         }
 
@@ -158,7 +163,8 @@ public class TagTransferCommands {
         hook.editOriginal(header() + (notice == null ? "" : notice + "\n\n")
                 + "**Step 1:** Select the forum channel where you want to transfer tags.\n\n"
                 + "📊 **Available Forum Channels:** " + forums.size()
-                + (forums.size() > MAX_OPTIONS ? " (showing the first " + MAX_OPTIONS + ")" : ""))
+                + (forums.size() > MAX_OPTIONS ? " (showing the first " + MAX_OPTIONS + ")" : "")
+                + (allForums.size() > forums.size() ? "\n⚠️ " + (allForums.size() - forums.size()) + " forum channel(s) hidden from the bot are unavailable." : ""))
             .setComponents(ActionRow.of(select.build()))
             .queue();
     }

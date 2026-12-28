@@ -89,6 +89,16 @@ class RestrictedChannelGroupsTest {
     }
 
     @Test
+    void obfuscatedAndDetachedChannelsKeepTheirExistingGroups() {
+        groups.refresh(discord.hiddenChannel("100", staff));
+
+        assertFalse(groups.refresh(discord.obfuscatedChannel("100")));
+        assertFalse(groups.refresh(discord.detachedChannel("100")));
+        assertEquals(List.of("100"), channelsOf("staff-channels"));
+        assertEquals(1, store.saves());
+    }
+
+    @Test
     void aChannelThatBecomesVisibleAgainIsPlacedNormally() {
         TextChannel visible = discord.hiddenChannel("100", staff);
         groups.refresh(visible);
@@ -244,6 +254,23 @@ class RestrictedChannelGroupsTest {
 
         assertEquals(List.of("100"), channelsOf("staff-channels"));
         assertEquals(1, rebuild.channelsAfter());
+    }
+
+    @Test
+    void rebuildKeepsObfuscatedAndDetachedChannels() {
+        TextChannel first = discord.hiddenChannel("100", staff);
+        TextChannel second = discord.hiddenChannel("101", staff);
+        groups.refresh(first);
+        groups.refresh(second);
+        discord.remove(first);
+        discord.remove(second);
+        discord.obfuscatedChannel("100");
+        discord.detachedChannel("101");
+
+        RestrictedChannelGroups.Rebuild rebuild = groups.rebuild(discord.guild());
+
+        assertEquals(List.of("100", "101"), channelsOf("staff-channels"));
+        assertEquals(2, rebuild.channelsAfter());
     }
 
     @Test

@@ -106,6 +106,24 @@ class CurateCommandsTest {
     }
 
     @Test
+    void nothingIsCuratedFromAChannelHiddenFromTheBot() {
+        commands.run(DiscordFakes.slashInDetachedChannel(recorder, "1"), forum, false);
+
+        DiscordFakes.assertOnlyReply(recorder, "I cannot act here because this channel is hidden from the bot.");
+        assertTrue(queued.isEmpty());
+    }
+
+    @Test
+    void aForumHiddenFromTheBotIsNotCurated() {
+        for (String how : List.of("isObfuscated", "isDetached")) {
+            CallRecorder own = new CallRecorder();
+            commands.run(DiscordFakes.slash(own, "1"), Fakes.of(ForumChannel.class, Map.of(how, true)), false);
+            DiscordFakes.assertOnlyReply(own, "I cannot curate this forum because it is hidden from the bot.");
+        }
+        assertTrue(queued.isEmpty());
+    }
+
+    @Test
     void progressShowsWhereTheCuratorIs() {
         assertEquals("Curation progress: 3/10 in 2s\nCurrently looking at https://discord.com/x",
             CurateCommands.progressMessage(3, 10, 2_000, "https://discord.com/x"));

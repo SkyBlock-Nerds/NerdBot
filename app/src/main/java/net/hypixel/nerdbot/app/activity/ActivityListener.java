@@ -80,7 +80,7 @@ public class ActivityListener {
     public void onMessageReceived(MessageReceivedEvent event) {
         Member member = event.getMember();
         if (!event.isFromGuild() || !guildScope.isMainGuild(event.getGuild()) || event.isWebhookMessage()
-            || member == null || member.getUser().isBot()) {
+            || event.getGuild().getMemberById(event.getAuthor().getId()) == null || member == null || member.getUser().isBot()) {
             return;
         }
 

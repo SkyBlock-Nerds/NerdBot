@@ -68,6 +68,13 @@ public class ChannelCommands {
     }
 
     void archiveChannel(IReplyCallback interaction, TextChannel channel) {
+        if (!CommandReplies.requireAttachedChannel(interaction)) {
+            return;
+        }
+        if (channel.isObfuscated() || channel.isDetached()) {
+            CommandReplies.replyPrivately(interaction, "I cannot archive this channel because it is hidden from the bot.");
+            return;
+        }
         InteractionHook hook = CommandReplies.deferPrivately(interaction);
         hook.editOriginal(String.format("Archiving channel %s! If no file appears here, please contact a bot developer.", channel.getAsMention())).queue();
 
@@ -94,6 +101,13 @@ public class ChannelCommands {
     }
 
     void archiveCategory(IReplyCallback interaction, Category category) {
+        if (!CommandReplies.requireAttachedChannel(interaction)) {
+            return;
+        }
+        if (category.isObfuscated() || category.isDetached()) {
+            CommandReplies.replyPrivately(interaction, "I cannot archive this category because it is hidden from the bot.");
+            return;
+        }
         InteractionHook hook = CommandReplies.deferPrivately(interaction);
         User user = interaction.getUser();
         hook.editOriginal(String.format("Archiving category **%s** (ID: %s). You will receive a DM when complete.", category.getName(), category.getId())).queue();
@@ -142,6 +156,9 @@ public class ChannelCommands {
     }
 
     void lock(IReplyCallback interaction, @Nullable MessageChannelUnion channel) {
+        if (!CommandReplies.requireAttachedChannel(interaction)) {
+            return;
+        }
         InteractionHook hook = CommandReplies.deferPrivately(interaction);
 
         if (channel == null || !channel.getType().isThread()) {

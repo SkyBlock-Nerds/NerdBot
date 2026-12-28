@@ -154,13 +154,17 @@ public class SuggestionCache {
     }
 
     private CompletableFuture<Void> loadForum(Forum forum, NerdBotConfig current) {
+        if (forum.channel().isObfuscated() || forum.channel().isDetached()) {
+            log.debug("Skipping suggestion forum {} because it is hidden from the bot", forum.channel().getId());
+            return CompletableFuture.completedFuture(null);
+        }
         List<ThreadChannel> active = forum.channel().getThreadChannels();
 
         // Not takeAsync(Integer.MAX_VALUE): it reserves room for that many threads up front, which always runs out of memory
         return forum.channel().retrieveArchivedPublicThreadChannels().takeUntilAsync(thread -> false).thenCompose(archived -> {
             Map<String, ThreadChannel> threads = new LinkedHashMap<>();
-            active.forEach(thread -> threads.put(thread.getId(), thread));
-            archived.forEach(thread -> threads.putIfAbsent(thread.getId(), thread));
+            active.stream().filter(thread -> !thread.isObfuscated() && !thread.isDetached()).forEach(thread -> threads.put(thread.getId(), thread));
+            archived.stream().filter(thread -> !thread.isObfuscated() && !thread.isDetached()).forEach(thread -> threads.putIfAbsent(thread.getId(), thread));
 
             List<CompletableFuture<Void>> builds = new ArrayList<>();
             for (ThreadChannel thread : threads.values()) {

@@ -8,10 +8,10 @@ import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.forums.ForumTag;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.interactions.components.selections.StringSelectInteraction;
-import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import net.hypixel.nerdbot.app.channel.ForumTagTransfer;
 import net.hypixel.nerdbot.app.testsupport.DiscordFakes;
 import net.hypixel.nerdbot.app.testsupport.MutableClock;
@@ -79,7 +79,7 @@ class TagTransferCommandsTest {
 
         assertTrue(DiscordFakes.lastEditText(recorder).contains("**Step 1:**"));
         StringSelectMenu select = DiscordFakes.selectMenu(DiscordFakes.lastComponents(recorder).getFirst());
-        assertEquals("tag-channel-select-" + ADMIN, select.getId());
+        assertEquals("tag-channel-select-" + ADMIN, select.getCustomId());
         assertEquals("50", select.getOptions().getFirst().getValue());
     }
 
@@ -93,11 +93,33 @@ class TagTransferCommandsTest {
     }
 
     @Test
+    void hiddenForumsAreLeftOutOfTheMenuAndCounted() {
+        forums = List.of(hiddenForum("51", "isObfuscated"), forum, hiddenForum("52", "isDetached"));
+
+        commands.open(slash());
+
+        StringSelectMenu select = DiscordFakes.selectMenu(DiscordFakes.lastComponents(recorder).getFirst());
+        assertEquals(List.of("50"), select.getOptions().stream().map(option -> option.getValue()).toList());
+        String text = DiscordFakes.lastEditText(recorder);
+        assertTrue(text.contains("**Available Forum Channels:** 1\n"), text);
+        assertTrue(text.contains("2 forum channel(s) hidden from the bot are unavailable."), text);
+    }
+
+    @Test
+    void whenEveryForumIsHiddenThePanelSaysSo() {
+        forums = List.of(hiddenForum("51", "isObfuscated"));
+
+        commands.open(slash());
+
+        assertEquals("❌ All forum channels are hidden from the bot, so tags cannot be transferred.", DiscordFakes.lastEditText(recorder));
+    }
+
+    @Test
     void choosingAForumOffersItsTags() {
         commands.channelChosen(select("tag-channel-select-" + ADMIN, ADMIN, "50"));
 
         StringSelectMenu select = DiscordFakes.selectMenu(DiscordFakes.lastComponents(recorder).getFirst());
-        assertEquals("tag-from-select-" + ADMIN + "-50", select.getId());
+        assertEquals("tag-from-select-" + ADMIN + "-50", select.getCustomId());
         assertEquals(List.of("1", "2"), select.getOptions().stream().map(option -> option.getValue()).toList());
     }
 
@@ -114,7 +136,7 @@ class TagTransferCommandsTest {
         commands.fromTagChosen(select("tag-from-select-" + ADMIN + "-50", ADMIN, "1"));
 
         StringSelectMenu select = DiscordFakes.selectMenu(DiscordFakes.lastComponents(recorder).getFirst());
-        assertEquals("tag-to-select-" + ADMIN + "-50-1", select.getId());
+        assertEquals("tag-to-select-" + ADMIN + "-50-1", select.getCustomId());
         assertEquals(List.of("2"), select.getOptions().stream().map(option -> option.getValue()).toList());
     }
 
@@ -194,7 +216,7 @@ class TagTransferCommandsTest {
     private List<String> buttonIds() {
         return DiscordFakes.lastComponents(recorder).stream()
             .flatMap(row -> row.getButtons().stream())
-            .map(Button::getId)
+            .map(Button::getCustomId)
             .toList();
     }
 
@@ -212,6 +234,10 @@ class TagTransferCommandsTest {
         User user = Fakes.of(User.class, Map.of("getId", userId, "getAsMention", "<@" + userId + ">"));
         return recorder.fake(ButtonInteraction.class, Map.of("getComponentId", componentId, "getUser", user, "getGuild", guild,
             "getHook", recorder.fake(InteractionHook.class, Map.of("isExpired", false))));
+    }
+
+    private static ForumChannel hiddenForum(String id, String how) {
+        return Fakes.of(ForumChannel.class, Map.of("getId", id, "getName", "___hidden___", how, true));
     }
 
     private static ForumTag tag(String id, String name) {

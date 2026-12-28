@@ -45,6 +45,15 @@ public final class CommandReplies {
         interaction.reply(message).setEphemeral(true).queue();
     }
 
+    /** Rejects an interaction whose Discord channel has been detached because the bot cannot safely use it. */
+    public static boolean requireAttachedChannel(IReplyCallback interaction) {
+        if (interaction.getChannel() == null || !interaction.getChannel().isDetached()) {
+            return true;
+        }
+        replyPrivately(interaction, "I cannot act here because this channel is hidden from the bot.");
+        return false;
+    }
+
     /**
      * Whether the member who clicked may use a staff-only button, telling them privately when they
      * may not. Discord applies a command's permissions to the command only, never to the buttons on

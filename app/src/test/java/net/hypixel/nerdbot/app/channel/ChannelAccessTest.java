@@ -34,4 +34,10 @@ class ChannelAccessTest {
         assertEquals("Role-restricted: 2 roles", ChannelAccess.describe(discord.hiddenChannel("1", staff, alpha)));
         assertEquals("🔒 @everyone denied: `VIEW_CHANNEL`\n✅ Allowed roles: Staff, Alpha", ChannelAccess.summary(discord.hiddenChannel("2", staff, alpha)));
     }
+
+    @Test
+    void obfuscatedAndDetachedChannelsAreDescribedAsHiddenFromTheBot() {
+        assertEquals("Hidden from the bot", ChannelAccess.describe(discord.obfuscatedChannel("1")));
+        assertEquals("⚠️ This channel is hidden from the bot, so its permissions cannot be inspected.", ChannelAccess.summary(discord.detachedChannel("2")));
+    }
 }

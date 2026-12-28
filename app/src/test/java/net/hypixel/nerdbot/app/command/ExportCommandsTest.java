@@ -117,6 +117,33 @@ class ExportCommandsTest {
     }
 
     @Test
+    void nothingIsExportedFromAChannelHiddenFromTheBot() {
+        ForumChannel forum = Fakes.of(ForumChannel.class, Map.of());
+        List<Consumer<SlashCommandInteraction>> handlers = List.of(
+            slash -> commands.exportThreads(slash, forum),
+            slash -> commands.exportUuids(slash, null),
+            slash -> commands.exportRoleMembers(slash, "Member"),
+            slash -> commands.exportGreenlit(slash, null),
+            slash -> commands.exportActivity(slash, 0, 0, null),
+            slash -> commands.exportSuggestionsBy(slash, "1"));
+
+        for (Consumer<SlashCommandInteraction> handler : handlers) {
+            CallRecorder own = new CallRecorder();
+            handler.accept(DiscordFakes.slashInDetachedChannel(own, "1"));
+            DiscordFakes.assertOnlyReply(own, "I cannot act here because this channel is hidden from the bot.");
+        }
+    }
+
+    @Test
+    void aForumHiddenFromTheBotIsNotExported() {
+        for (String how : List.of("isObfuscated", "isDetached")) {
+            CallRecorder own = new CallRecorder();
+            commands.exportThreads(DiscordFakes.slash(own, "1"), Fakes.of(ForumChannel.class, Map.of(how, true)));
+            DiscordFakes.assertOnlyReply(own, "I cannot export this forum because it is hidden from the bot.");
+        }
+    }
+
+    @Test
     void greenlitExportWithNothingSaysSo() {
         commands.exportGreenlit(DiscordFakes.slash(recorder, "1"), 0);
 

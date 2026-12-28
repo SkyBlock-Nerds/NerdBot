@@ -39,6 +39,7 @@ public class ChannelCache {
 
     public static Optional<GuildChannel> getChannelByName(String channelName) {
         return CHANNEL_CACHE.values().stream()
+            .filter(channel -> !channel.isObfuscated() && !channel.isDetached())
             .filter(guildChannel -> guildChannel.getName().equals(channelName))
             .findFirst();
     }

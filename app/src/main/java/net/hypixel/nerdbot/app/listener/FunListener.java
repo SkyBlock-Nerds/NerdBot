@@ -42,7 +42,8 @@ public class FunListener {
 
     @SubscribeEvent
     public void onMessageReceived(MessageReceivedEvent event) {
-        if (event.isFromGuild() && guildScope.isMainGuild(event.getGuild()) && !event.getAuthor().isBot() && !event.isWebhookMessage()) {
+        if (event.isFromGuild() && guildScope.isMainGuild(event.getGuild()) && !event.getAuthor().isBot()
+            && !event.isWebhookMessage() && event.getGuild().getMemberById(event.getAuthor().getId()) != null && event.getMember() != null) {
             react(event.getMessage(), event.getAuthor().getId());
         }
     }

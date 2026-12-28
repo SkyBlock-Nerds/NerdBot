@@ -49,6 +49,12 @@ class SuggestionTypeResolverTest {
     }
 
     @Test
+    void savedForumIdsWinBeforeTheHiddenForumsPlaceholderName() {
+        assertEquals(Suggestion.ChannelType.ALPHA, SuggestionTypeResolver.getThreadSuggestionType(thread("1", forumParent("501", "___hidden___")), config));
+        assertEquals(Suggestion.ChannelType.PROJECT, SuggestionTypeResolver.getThreadSuggestionType(thread("2", forumParent("502", "___hidden___")), config));
+    }
+
+    @Test
     void aThreadInATextChannelIsJudgedByTheChannelsName() {
         assertEquals(Suggestion.ChannelType.ALPHA, SuggestionTypeResolver.getThreadSuggestionType(thread("1", textParent("10", "alpha-chat")), config));
         assertEquals(Suggestion.ChannelType.NORMAL, SuggestionTypeResolver.getThreadSuggestionType(thread("2", textParent("11", "general")), config));

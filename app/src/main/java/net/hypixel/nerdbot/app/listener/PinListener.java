@@ -3,11 +3,13 @@ package net.hypixel.nerdbot.app.listener;
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import lombok.extern.slf4j.Slf4j;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageType;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.message.react.GenericMessageReactionEvent;
@@ -19,6 +21,7 @@ import net.hypixel.nerdbot.discord.config.channel.ChannelConfig;
 import net.hypixel.nerdbot.marmalade.collections.ArrayUtils;
 
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Pins the first message of each new thread, and lets a thread's owner pin or unpin its messages by
@@ -28,6 +31,7 @@ import java.util.Set;
 public class PinListener {
 
     static final Set<Emoji> PIN_EMOJIS = Set.of(Emoji.fromUnicode("\uD83D\uDCCC"), Emoji.fromUnicode("\uD83D\uDCCD"));
+    private static final Set<String> CHANNELS_WITHOUT_PIN_PERMISSION = ConcurrentHashMap.newKeySet();
 
     private final GuildScope guildScope;
     private final Provider<NerdBotConfig> config;
@@ -41,7 +45,8 @@ public class PinListener {
     @SubscribeEvent
     public void onMessageReceived(MessageReceivedEvent event) {
         Member member = event.getMember();
-        if (!event.isFromGuild() || !guildScope.isMainGuild(event.getGuild()) || member == null) {
+        if (!event.isFromGuild() || !guildScope.isMainGuild(event.getGuild())
+            || (!event.isWebhookMessage() && event.getGuild().getMemberById(event.getAuthor().getId()) == null) || member == null) {
             return;
         }
 
@@ -55,6 +60,9 @@ public class PinListener {
 
         if (event.getChannel() instanceof ThreadChannel thread && event.getChannelType() == ChannelType.GUILD_PUBLIC_THREAD
             && thread.getId().equals(message.getId()) && shouldPinStarter(thread)) {
+            if (!canPin(thread)) {
+                return;
+            }
             message.pin().queue(null, error -> log.warn("Failed to pin the first message of thread {}", thread.getId(), error));
         }
     }
@@ -89,11 +97,22 @@ public class PinListener {
     }
 
     static void setPinned(Message message, boolean pin) {
-        if (message.isPinned() == pin) {
+        if (message.isPinned() == pin || !canPin(message.getGuildChannel())) {
             return;
         }
 
         (pin ? message.pin() : message.unpin()).queue(null,
             error -> log.warn("Failed to {} message {}", pin ? "pin" : "unpin", message.getId(), error));
+    }
+
+    private static boolean canPin(GuildChannel channel) {
+        GuildChannel permissionChannel = channel instanceof ThreadChannel thread ? thread.getParentChannel() : channel;
+        if (channel.getGuild().getSelfMember().hasPermission(permissionChannel, Permission.PIN_MESSAGES)) {
+            return true;
+        }
+        if (CHANNELS_WITHOUT_PIN_PERMISSION.add(permissionChannel.getId())) {
+            log.warn("Cannot pin messages in channel {} because the bot lacks PIN_MESSAGES", permissionChannel.getId());
+        }
+        return false;
     }
 }

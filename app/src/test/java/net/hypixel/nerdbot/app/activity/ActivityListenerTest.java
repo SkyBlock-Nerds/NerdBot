@@ -14,6 +14,7 @@ import net.hypixel.nerdbot.app.testsupport.MutableClock;
 import net.hypixel.nerdbot.app.user.MemberQueue;
 import net.hypixel.nerdbot.discord.config.objects.RoleRestrictedChannelGroup;
 import net.hypixel.nerdbot.discord.testsupport.Fakes;
+import net.hypixel.nerdbot.discord.testsupport.CallRecorder;
 import net.hypixel.nerdbot.marmalade.storage.database.model.user.DiscordUser;
 import net.hypixel.nerdbot.marmalade.storage.database.model.user.stats.ChannelActivityEntry;
 import net.hypixel.nerdbot.marmalade.storage.database.model.user.stats.LastActivity;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 import static net.hypixel.nerdbot.app.testsupport.MemberFakes.MAIN_GUILD_ID;
+import static net.hypixel.nerdbot.app.testsupport.BannedMessageFakes.event;
 import static net.hypixel.nerdbot.app.testsupport.MemberFakes.member;
 import static net.hypixel.nerdbot.app.testsupport.MemberFakes.role;
 import static net.hypixel.nerdbot.app.testsupport.ThreadFakes.forumParent;
@@ -357,5 +359,13 @@ class ActivityListenerTest {
         listener.recordMessage(member("1"), thread("20", parent), false).join();
 
         assertTrue(activity.getSuggestionCommentHistory().isEmpty());
+    }
+
+    @Test
+    void aJustBannedMembersNonNullMemberDoesNotRecordActivity() {
+        listener.onMessageReceived(event(new CallRecorder(), member("1"), "10", Map.of()));
+
+        assertEquals(-1L, activity.getLastGlobalActivity());
+        assertTrue(activity.getChannelActivityHistory().isEmpty());
     }
 }

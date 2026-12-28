@@ -210,6 +210,10 @@ public class RestrictedChannelCommands {
             hook.editOriginal("Only text, voice and forum channels are put in role-restricted groups.").queue();
             return;
         }
+        if (ChannelAccess.isHiddenFromBot(channel)) {
+            hook.editOriginal("This channel is hidden from the bot, so its role access cannot be scanned safely.").queue();
+            return;
+        }
 
         List<String> before = groupsContaining(channel);
         try {

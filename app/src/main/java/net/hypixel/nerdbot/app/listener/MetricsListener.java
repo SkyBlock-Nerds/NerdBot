@@ -4,12 +4,14 @@ import jakarta.inject.Inject;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Role;
+import net.dv8tion.jda.api.entities.channel.ChannelFlag;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.forums.ForumTag;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
 import net.dv8tion.jda.api.events.GenericEvent;
 import net.dv8tion.jda.api.events.channel.forum.ForumTagAddEvent;
 import net.dv8tion.jda.api.events.channel.forum.ForumTagRemoveEvent;
+import net.dv8tion.jda.api.events.channel.update.ChannelUpdateFlagsEvent;
 import net.dv8tion.jda.api.events.guild.invite.GuildInviteCreateEvent;
 import net.dv8tion.jda.api.events.guild.invite.GuildInviteDeleteEvent;
 import net.dv8tion.jda.api.events.guild.member.GuildMemberJoinEvent;
@@ -17,20 +19,29 @@ import net.dv8tion.jda.api.events.guild.member.GuildMemberRemoveEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.SubscribeEvent;
+import net.hypixel.nerdbot.app.channel.ChannelAccess;
 import net.hypixel.nerdbot.app.metrics.PrometheusMetrics;
 import net.hypixel.nerdbot.discord.role.RoleManager;
 
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /** Feeds the Prometheus metrics, counting only the main guild's members, messages and forum tags. */
 public class MetricsListener {
 
     private final GuildScope guildScope;
+    private final ScheduledExecutorService scheduler;
+    private final Set<String> knownForumTags = ConcurrentHashMap.newKeySet();
 
     @Inject
-    public MetricsListener(GuildScope guildScope, JDA jda) {
+    public MetricsListener(GuildScope guildScope, JDA jda, ScheduledExecutorService scheduler) {
         this.guildScope = guildScope;
+        this.scheduler = scheduler;
         countForumTags(jda);
     }
 
@@ -39,9 +50,13 @@ public class MetricsListener {
         Map<String, Long> forumsPerTag = jda.getGuilds().stream()
             .filter(guildScope::isMainGuild)
             .flatMap(guild -> guild.getForumChannels().stream())
+            .filter(forum -> !forum.isObfuscated() && !forum.isDetached())
             .flatMap(forum -> forum.getAvailableTags().stream())
             .collect(Collectors.groupingBy(ForumTag::getName, Collectors.counting()));
-        forumsPerTag.forEach((tag, forums) -> PrometheusMetrics.FORUM_TAG_AMOUNT.labels(tag).set(forums));
+        Set<String> labels = new HashSet<>(knownForumTags);
+        labels.addAll(forumsPerTag.keySet());
+        labels.forEach(tag -> PrometheusMetrics.FORUM_TAG_AMOUNT.labels(tag).set(forumsPerTag.getOrDefault(tag, 0L)));
+        knownForumTags.addAll(labels);
     }
 
     @SubscribeEvent
@@ -51,7 +66,8 @@ public class MetricsListener {
 
     @SubscribeEvent
     public void onMessageSent(MessageReceivedEvent event) {
-        if (event.isFromGuild() && guildScope.isMainGuild(event.getGuild()) && event.getMember() != null) {
+        if (event.isFromGuild() && guildScope.isMainGuild(event.getGuild()) && event.getMember() != null
+            && (event.isWebhookMessage() || event.getGuild().getMemberById(event.getAuthor().getId()) != null)) {
             countMessage(event.getMember(), event.getGuildChannel());
         }
     }
@@ -66,6 +82,7 @@ public class MetricsListener {
     @SubscribeEvent
     public void onForumTagAdd(ForumTagAddEvent event) {
         if (guildScope.isMainGuild(event.getChannel().getGuild())) {
+            knownForumTags.add(event.getTag().getName());
             PrometheusMetrics.FORUM_TAG_AMOUNT.labels(event.getTag().getName()).inc();
         }
     }
@@ -74,6 +91,14 @@ public class MetricsListener {
     public void onForumTagRemove(ForumTagRemoveEvent event) {
         if (guildScope.isMainGuild(event.getChannel().getGuild())) {
             PrometheusMetrics.FORUM_TAG_AMOUNT.labels(event.getTag().getName()).dec();
+        }
+    }
+
+    @SubscribeEvent
+    public void onChannelFlagsUpdate(ChannelUpdateFlagsEvent event) {
+        if (event.isFromGuild() && guildScope.isMainGuild(event.getGuild())
+            && event.getOldValue().contains(ChannelFlag.OBFUSCATED) != event.getNewValue().contains(ChannelFlag.OBFUSCATED)) {
+            scheduler.schedule(() -> countForumTags(event.getJDA()), ChannelAccess.VISIBILITY_UPDATE_DELAY.toMillis(), TimeUnit.MILLISECONDS);
         }
     }
 

@@ -1,23 +1,28 @@
 package net.hypixel.nerdbot.app.command;
 
+import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.SelfMember;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.interactions.components.selections.StringSelectInteraction;
-import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
-import net.dv8tion.jda.api.interactions.modals.Modal;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
+import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.interactions.modals.ModalInteraction;
 import net.dv8tion.jda.api.interactions.modals.ModalMapping;
 import net.hypixel.nerdbot.app.command.util.PanelId;
 import net.hypixel.nerdbot.app.reminder.ReminderScheduler;
 import net.hypixel.nerdbot.app.reminder.ReminderService;
+import net.hypixel.nerdbot.app.testsupport.DiscordFakes.ModalField;
 import net.hypixel.nerdbot.app.testsupport.DiscordFakes;
 import net.hypixel.nerdbot.app.testsupport.FakeReminderStore;
 import net.hypixel.nerdbot.app.testsupport.RecordingReminderSender;
@@ -90,7 +95,7 @@ class ReminderCommandsTest {
             assertTrue(lastEditText().contains("You don't have any reminders set!"));
             List<ActionRow> rows = componentsOfLastEdit();
             assertEquals(1, rows.size());
-            assertEquals("reminder-create-" + USER, rows.getFirst().getButtons().getFirst().getId());
+            assertEquals("reminder-create-" + USER, rows.getFirst().getButtons().getFirst().getCustomId());
         }
 
         @Test
@@ -103,7 +108,7 @@ class ReminderCommandsTest {
 
             assertTrue(lastEditText().contains("**Total:** 2 reminders\n"));
             StringSelectMenu menu = selectMenu(componentsOfLastEdit().getFirst());
-            assertEquals("reminder-manage-" + USER, menu.getId());
+            assertEquals("reminder-manage-" + USER, menu.getCustomId());
             assertEquals(List.of("sooner", "later"), menu.getOptions().stream().map(option -> option.getDescription()).toList());
         }
 
@@ -117,8 +122,8 @@ class ReminderCommandsTest {
             assertEquals(ReminderCommands.REMINDERS_PER_PAGE, selectMenu(componentsOfLastEdit().getFirst()).getOptions().size());
             List<Button> buttons = componentsOfLastEdit().get(1).getButtons();
             assertTrue(buttons.get(0).isDisabled());
-            assertEquals("reminder-nav-next-1-" + USER, buttons.get(1).getId());
-            assertEquals("reminder-create-" + USER, buttons.get(2).getId());
+            assertEquals("reminder-nav-next-1-" + USER, buttons.get(1).getCustomId());
+            assertEquals("reminder-create-" + USER, buttons.get(2).getCustomId());
 
             commands.navigate(button(USER, "reminder-nav-next-1-" + USER));
 
@@ -164,8 +169,8 @@ class ReminderCommandsTest {
             assertTrue(lastEditText().contains("water the plants"));
             assertTrue(lastEditText().contains("<#channel>"));
             List<Button> buttons = componentsOfLastEdit().getFirst().getButtons();
-            assertEquals("reminder-detail-delete-" + reminder.getUuid() + "-" + USER, buttons.get(0).getId());
-            assertEquals("reminder-detail-back-" + reminder.getUuid() + "-" + USER, buttons.get(1).getId());
+            assertEquals("reminder-detail-delete-" + reminder.getUuid() + "-" + USER, buttons.get(0).getCustomId());
+            assertEquals("reminder-detail-back-" + reminder.getUuid() + "-" + USER, buttons.get(1).getCustomId());
         }
 
         @Test
@@ -224,6 +229,42 @@ class ReminderCommandsTest {
             commands.createButton(button(USER, "reminder-create-" + USER));
 
             assertEquals("reminder-modal-" + USER, ((Modal) recorder.last("replyModal").arg(0)).getId());
+        }
+
+        @Test
+        void theModalAsksForATimeAndADescription() {
+            commands.createButton(button(USER, "reminder-create-" + USER));
+
+            assertEquals("⏰ Create New Reminder", ((Modal) recorder.last("replyModal").arg(0)).getTitle());
+            assertEquals(List.of(
+                new ModalField("Time", "time", TextInputStyle.SHORT, "e.g., \"in 1 hour\", \"1w3d7h\", \"tomorrow at 3pm\"", true, 1, 100),
+                new ModalField("Description", "description", TextInputStyle.PARAGRAPH, "What should I remind you about?", true, 1, 4_000)),
+                DiscordFakes.lastModalFields(recorder));
+        }
+
+        @Test
+        void theCommandDoesNotOpenTheModalInAChannelHiddenFromTheBot() {
+            commands.remindersCreate(new SlashCommandInteractionEvent(Fakes.of(JDA.class, Map.of()), 0, DiscordFakes.slashInDetachedChannel(recorder, USER)));
+
+            DiscordFakes.assertOnlyReply(recorder, "I cannot create a reminder here because this channel is hidden from the bot.");
+        }
+
+        @Test
+        void theButtonDoesNotOpenTheModalInAChannelHiddenFromTheBot() {
+            commands.createButton(recorder.fake(ButtonInteraction.class, Map.of(
+                "getUser", user(USER), "getComponentId", "reminder-create-" + USER, "getChannel", DiscordFakes.detachedChannel())));
+
+            DiscordFakes.assertOnlyReply(recorder, "I cannot act here because this channel is hidden from the bot.");
+        }
+
+        @Test
+        void nothingIsSavedFromAChannelHiddenFromTheBot() {
+            Place place = textChannel(true, true);
+
+            commands.submit(modal(USER, "2h", "water the plants", new Place(place.guild(), DiscordFakes.detachedChannel())));
+
+            DiscordFakes.assertOnlyReply(recorder, "I cannot save a reminder here because this channel is hidden from the bot.");
+            assertEquals(0, store.size());
         }
 
         @Test
@@ -350,7 +391,7 @@ class ReminderCommandsTest {
     }
 
     private Place channel(ChannelType type, boolean canSend, boolean canSendInThreads) {
-        Member permittedSelf = recorder.fake(Member.class, Map.of("hasPermission", (CallRecorder.Answer) args -> {
+        SelfMember permittedSelf = recorder.fake(SelfMember.class, Map.of("hasPermission", (CallRecorder.Answer) args -> {
             List<Object> permissions = Arrays.asList((Object[]) args[args.length - 1]);
             if (permissions.contains(Permission.MESSAGE_SEND_IN_THREADS)) {
                 return canSendInThreads;

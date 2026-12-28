@@ -29,10 +29,10 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 import net.dv8tion.jda.api.interactions.commands.Command;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
-import net.dv8tion.jda.api.interactions.components.buttons.ButtonStyle;
+import net.dv8tion.jda.api.components.buttons.ButtonStyle;
 import net.dv8tion.jda.api.managers.channel.concrete.ThreadChannelManager;
 import net.hypixel.nerdbot.app.command.util.CommandReplies;
 import net.hypixel.nerdbot.app.command.util.PanelId;
@@ -229,7 +229,7 @@ public class SuggestionCommands {
 
                 reviewChannel.get()
                     .sendMessageEmbeds(reviewEmbed(freshSuggestion, firstMessage.get(), thread, requesterName))
-                    .addActionRow(reviewButtons(suggestion.get().getThreadId(), config.get().getEmojiConfig()))
+                    .addComponents(ActionRow.of(reviewButtons(suggestion.get().getThreadId(), config.get().getEmojiConfig())))
                     .queue(sent -> {
                         lastReviewRequests.put(thread.getId(), clock.millis());
                         hook.deleteOriginal().queue();
