@@ -11,10 +11,10 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.callbacks.IModalCallback;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.text.TextInput;
-import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
-import net.dv8tion.jda.api.interactions.modals.Modal;
+import net.dv8tion.jda.api.components.label.Label;
+import net.dv8tion.jda.api.components.textinput.TextInput;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
+import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.interactions.modals.ModalInteraction;
 import net.dv8tion.jda.api.interactions.modals.ModalMapping;
 import net.hypixel.nerdbot.app.channel.LogChannel;
@@ -101,13 +101,13 @@ public class DriveCommands {
             return;
         }
 
-        TextInput emailInput = TextInput.create("email", "Google account email", TextInputStyle.SHORT)
+        TextInput emailInput = TextInput.create("email", TextInputStyle.SHORT)
             .setPlaceholder("you@gmail.com")
             .setRequiredRange(3, 254)
             .build();
 
         Modal modal = Modal.create(MODAL.build(interaction.getUser().getId()), "Link Google Drive access")
-            .addComponents(ActionRow.of(emailInput))
+            .addComponents(Label.of("Google account email", emailInput))
             .build();
         interaction.replyModal(modal).queue();
     }

@@ -3,17 +3,19 @@ package net.hypixel.nerdbot.app.command;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
-import net.dv8tion.jda.api.interactions.components.selections.SelectOption;
+import net.dv8tion.jda.api.components.selections.SelectOption;
 import net.dv8tion.jda.api.interactions.components.selections.StringSelectInteraction;
-import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
-import net.dv8tion.jda.api.interactions.modals.Modal;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
+import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.interactions.modals.ModalInteraction;
 import net.dv8tion.jda.api.interactions.modals.ModalMapping;
 import net.hypixel.nerdbot.app.command.util.PanelId;
 import net.hypixel.nerdbot.app.punishment.PunishmentService;
+import net.hypixel.nerdbot.app.testsupport.DiscordFakes.ModalField;
 import net.hypixel.nerdbot.app.testsupport.DiscordFakes;
 import net.hypixel.nerdbot.app.testsupport.FakePunishmentStore;
 import net.hypixel.nerdbot.app.testsupport.WriteOutcome;
@@ -87,7 +89,7 @@ class PunishmentCommandsTest {
             assertDeferredEphemerally();
             assertEquals("Select the punishment type for <@" + TARGET + ">:", lastEditText());
             StringSelectMenu menu = selectMenu(componentsOfLastEdit().getFirst());
-            assertEquals("punish-type-" + MOD + "-" + TARGET, menu.getId());
+            assertEquals("punish-type-" + MOD + "-" + TARGET, menu.getCustomId());
             assertEquals(Arrays.stream(PunishmentType.values()).map(Enum::name).toList(),
                 menu.getOptions().stream().map(SelectOption::getValue).toList());
         }
@@ -98,6 +100,26 @@ class PunishmentCommandsTest {
 
             Modal modal = (Modal) recorder.last("replyModal").arg(0);
             assertEquals("punish-modal-" + MOD + "-" + TARGET + "-BAN", modal.getId());
+        }
+
+        @Test
+        void theModalAsksForAReasonAndOptionalNotes() {
+            commands.chooseType(select(MOD, "punish-type-" + MOD + "-" + TARGET, "BAN"));
+
+            assertEquals("Record Punishment", ((Modal) recorder.last("replyModal").arg(0)).getTitle());
+            assertEquals(List.of(
+                new ModalField("Reason", "reason", TextInputStyle.PARAGRAPH, "Describe the reason for this punishment...", true, 1, 1_024),
+                new ModalField("Notes (Optional)", "notes", TextInputStyle.PARAGRAPH, "Any additional notes...", false, -1, 1_024)),
+                DiscordFakes.lastModalFields(recorder));
+        }
+
+        @Test
+        void notesLeftEmptyOrBlankAreStoredAsNull() {
+            for (String notes : List.of("", " \n ")) {
+                commands.submit(modal(MOD, "punish-modal-" + MOD + "-" + TARGET + "-BAN", "spamming", notes));
+
+                assertNull(store.findByTargetUserId(TARGET).getLast().getNotes());
+            }
         }
 
         @Test
@@ -274,7 +296,7 @@ class PunishmentCommandsTest {
             List<ActionRow> rows = componentsOfLastEdit();
             assertEquals(1, rows.size());
             StringSelectMenu menu = selectMenu(rows.getFirst());
-            assertEquals("punish-detail-" + MOD + "-" + TARGET, menu.getId());
+            assertEquals("punish-detail-" + MOD + "-" + TARGET, menu.getCustomId());
             assertEquals(List.of("#1 - Warning", "#2 - Warning", "#3 - Warning"),
                 menu.getOptions().stream().map(SelectOption::getLabel).toList());
         }
@@ -290,7 +312,7 @@ class PunishmentCommandsTest {
             List<Button> buttons = componentsOfLastEdit().get(1).getButtons();
             assertTrue(buttons.get(0).isDisabled());
             assertFalse(buttons.get(1).isDisabled());
-            assertEquals("punish-nav-next-1-" + MOD + "-" + TARGET, buttons.get(1).getId());
+            assertEquals("punish-nav-next-1-" + MOD + "-" + TARGET, buttons.get(1).getCustomId());
         }
 
         @Test
@@ -379,8 +401,8 @@ class PunishmentCommandsTest {
             assertEquals("in vc", field(embed, "Notes"));
             assertEquals("ID: " + punishment.getPunishmentId(), embed.getFooter().getText());
             List<Button> buttons = componentsOfLastEdit().getFirst().getButtons();
-            assertEquals("punish-delete-" + MOD + "-" + punishment.getPunishmentId(), buttons.get(0).getId());
-            assertEquals("punish-back-" + MOD + "-" + TARGET, buttons.get(1).getId());
+            assertEquals("punish-delete-" + MOD + "-" + punishment.getPunishmentId(), buttons.get(0).getCustomId());
+            assertEquals("punish-back-" + MOD + "-" + TARGET, buttons.get(1).getCustomId());
         }
 
         @Test
@@ -402,8 +424,8 @@ class PunishmentCommandsTest {
             commands.askToDelete(button(MOD, "punish-delete-" + MOD + "-some-uuid"));
 
             List<Button> buttons = componentsOfLastEdit().getFirst().getButtons();
-            assertEquals("punish-confirm-yes-" + MOD + "-some-uuid", buttons.get(0).getId());
-            assertEquals("punish-confirm-no-" + MOD + "-some-uuid", buttons.get(1).getId());
+            assertEquals("punish-confirm-yes-" + MOD + "-some-uuid", buttons.get(0).getCustomId());
+            assertEquals("punish-confirm-no-" + MOD + "-some-uuid", buttons.get(1).getCustomId());
         }
 
         @Test

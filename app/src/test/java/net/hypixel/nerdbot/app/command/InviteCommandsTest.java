@@ -121,6 +121,28 @@ class InviteCommandsTest {
     }
 
     @Test
+    void invitesAreNotTouchedFromAChannelHiddenFromTheBot() {
+        CallRecorder creating = new CallRecorder();
+        commands.create(DiscordFakes.slashInDetachedChannel(creating, "1"), 1, channel("limbo")).join();
+        DiscordFakes.assertOnlyReply(creating, "I cannot act here because this channel is hidden from the bot.");
+        assertEquals(0, created.get());
+
+        CallRecorder deleting = new CallRecorder();
+        commands.delete(DiscordFakes.slashInDetachedChannel(deleting, "1")).join();
+        DiscordFakes.assertOnlyReply(deleting, "I cannot act here because this channel is hidden from the bot.");
+        assertFalse(deleting.called("retrieveInvites"));
+        assertTrue(logged.isEmpty());
+    }
+
+    @Test
+    void invitesAreNotCreatedForAChannelHiddenFromTheBot() {
+        commands.create(slash(), 1, Fakes.of(TextChannel.class, Map.of("isDetached", true))).join();
+
+        DiscordFakes.assertOnlyReply(recorder, "I cannot create invites here because this channel is hidden from the bot.");
+        assertTrue(logged.isEmpty());
+    }
+
+    @Test
     void theReplyListsEveryUrl() {
         assertEquals("**Created 2 invites:**\na\nb\n", InviteCommands.createdMessage(List.of("a", "b"), 0));
     }

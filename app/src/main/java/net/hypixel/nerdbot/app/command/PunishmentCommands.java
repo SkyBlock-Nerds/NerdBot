@@ -14,14 +14,15 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.label.Label;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.interactions.components.selections.StringSelectInteraction;
-import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
-import net.dv8tion.jda.api.interactions.components.text.TextInput;
-import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
-import net.dv8tion.jda.api.interactions.modals.Modal;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.components.textinput.TextInput;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
+import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.interactions.modals.ModalInteraction;
 import net.dv8tion.jda.api.interactions.modals.ModalMapping;
 import net.hypixel.nerdbot.app.channel.LogChannel;
@@ -232,19 +233,19 @@ public class PunishmentCommands {
         String modId = parts.get().get(0);
         String targetId = parts.get().get(1);
 
-        TextInput reasonInput = TextInput.create("reason", "Reason", TextInputStyle.PARAGRAPH)
+        TextInput reasonInput = TextInput.create("reason", TextInputStyle.PARAGRAPH)
             .setPlaceholder("Describe the reason for this punishment...")
             .setRequiredRange(1, 1024)
             .build();
 
-        TextInput notesInput = TextInput.create("notes", "Notes (Optional)", TextInputStyle.PARAGRAPH)
+        TextInput notesInput = TextInput.create("notes", TextInputStyle.PARAGRAPH)
             .setPlaceholder("Any additional notes...")
             .setRequired(false)
             .setMaxLength(1024)
             .build();
 
         Modal modal = Modal.create(MODAL.build(modId, targetId, interaction.getValues().getFirst()), "Record Punishment")
-            .addComponents(ActionRow.of(reasonInput), ActionRow.of(notesInput))
+            .addComponents(Label.of("Reason", reasonInput), Label.of("Notes (Optional)", notesInput))
             .build();
 
         interaction.replyModal(modal).queue();

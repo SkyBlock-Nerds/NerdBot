@@ -163,7 +163,7 @@ public class InfoCommands {
             guild.getName(), guild.getId(),
             DiscordTimestamp.toRelativeTimestamp(guild.getTimeCreated().toInstant().toEpochMilli()),
             guild.getBoostCount(), guild.getBoostTier().name(),
-            guild.getChannels().size(),
+            guild.getChannels().stream().filter(channel -> !channel.isObfuscated() && !channel.isDetached()).count(),
             guild.getMembers().size(), guild.getMaxMembers(),
             staff, grapes, nerds));
     }

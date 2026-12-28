@@ -17,14 +17,15 @@ import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionE
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.callbacks.IModalCallback;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.label.Label;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.interactions.components.selections.StringSelectInteraction;
-import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
-import net.dv8tion.jda.api.interactions.components.text.TextInput;
-import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
-import net.dv8tion.jda.api.interactions.modals.Modal;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.components.textinput.TextInput;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
+import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.interactions.modals.ModalInteraction;
 import net.dv8tion.jda.api.interactions.modals.ModalMapping;
 import net.hypixel.nerdbot.app.command.util.CommandReplies;
@@ -86,6 +87,10 @@ public class ReminderCommands {
 
     @SlashCommand(name = "reminders", subcommand = "create", description = "Quick shortcut to create a new reminder", guildOnly = true)
     public void remindersCreate(SlashCommandInteractionEvent event) {
+        if (event.getChannel().isDetached()) {
+            CommandReplies.replyPrivately(event, "I cannot create a reminder here because this channel is hidden from the bot.");
+            return;
+        }
         openCreateModal(event, event.getUser().getId());
     }
 
@@ -180,7 +185,7 @@ public class ReminderCommands {
 
     void createButton(ButtonInteraction interaction) {
         Optional<List<String>> parts = CREATE.parseFor(interaction, interaction.getComponentId(), NOT_YOUR_PANEL);
-        if (parts.isPresent()) {
+        if (parts.isPresent() && CommandReplies.requireAttachedChannel(interaction)) {
             openCreateModal(interaction, parts.get().getFirst());
         }
     }
@@ -191,6 +196,11 @@ public class ReminderCommands {
             return;
         }
         String userId = parts.get().getFirst();
+
+        if (interaction.getChannel() != null && interaction.getChannel().isDetached()) {
+            CommandReplies.replyPrivately(interaction, "I cannot save a reminder here because this channel is hidden from the bot.");
+            return;
+        }
 
         InteractionHook hook = CommandReplies.deferPrivately(interaction);
 
@@ -222,18 +232,18 @@ public class ReminderCommands {
     }
 
     private static void openCreateModal(IModalCallback interaction, String userId) {
-        TextInput timeInput = TextInput.create("time", "Time", TextInputStyle.SHORT)
+        TextInput timeInput = TextInput.create("time", TextInputStyle.SHORT)
             .setPlaceholder("e.g., \"in 1 hour\", \"1w3d7h\", \"tomorrow at 3pm\"")
             .setRequiredRange(1, 100)
             .build();
 
-        TextInput descriptionInput = TextInput.create("description", "Description", TextInputStyle.PARAGRAPH)
+        TextInput descriptionInput = TextInput.create("description", TextInputStyle.PARAGRAPH)
             .setPlaceholder("What should I remind you about?")
             .setRequiredRange(1, ReminderService.MAX_DESCRIPTION_LENGTH)
             .build();
 
         Modal modal = Modal.create(MODAL.build(userId), "⏰ Create New Reminder")
-            .addComponents(ActionRow.of(timeInput), ActionRow.of(descriptionInput))
+            .addComponents(Label.of("Time", timeInput), Label.of("Description", descriptionInput))
             .build();
 
         interaction.replyModal(modal).queue();

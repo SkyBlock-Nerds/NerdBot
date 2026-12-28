@@ -48,6 +48,13 @@ public class CurateCommands {
     }
 
     void run(IReplyCallback event, ForumChannel channel, boolean dryRun) {
+        if (!CommandReplies.requireAttachedChannel(event)) {
+            return;
+        }
+        if (channel.isObfuscated() || channel.isDetached()) {
+            CommandReplies.replyPrivately(event, "I cannot curate this forum because it is hidden from the bot.");
+            return;
+        }
         InteractionHook hook = CommandReplies.deferPrivately(event);
         Curation curation = new Curation(dryRun);
 

@@ -152,6 +152,14 @@ class RestrictedChannelCommandsTest {
     }
 
     @Test
+    void aHiddenChannelCannotBeScannedOrSaved() {
+        commands.scan(slash(), discord.detachedChannel("100"));
+
+        assertEquals("This channel is hidden from the bot, so its role access cannot be scanned safely.", DiscordFakes.lastEditText(recorder));
+        assertEquals(0, store.saves());
+    }
+
+    @Test
     void untrackedChannelsCantBeScanned() {
         commands.scan(slash(), discord.textChannel("100", ChannelType.NEWS, true, List.of(staff), null));
 

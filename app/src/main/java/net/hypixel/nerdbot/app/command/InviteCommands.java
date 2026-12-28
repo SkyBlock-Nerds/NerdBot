@@ -43,6 +43,9 @@ public class InviteCommands {
     }
 
     CompletableFuture<Void> create(IReplyCallback event, int amount, @Nullable TextChannel channel) {
+        if (!CommandReplies.requireAttachedChannel(event)) {
+            return CompletableFuture.completedFuture(null);
+        }
         if (amount < 1 || amount > MAX_INVITES) {
             CommandReplies.replyPrivately(event, "You can create between 1 and " + MAX_INVITES + " invites at a time.");
             return CompletableFuture.completedFuture(null);
@@ -51,6 +54,10 @@ public class InviteCommands {
         TextChannel target = channel != null ? channel : defaultChannel(event.getGuild());
         if (target == null) {
             CommandReplies.replyPrivately(event, "There's no #" + DEFAULT_CHANNEL_NAME + " channel to default to, so please pick a channel.");
+            return CompletableFuture.completedFuture(null);
+        }
+        if (target.isObfuscated() || target.isDetached()) {
+            CommandReplies.replyPrivately(event, "I cannot create invites here because this channel is hidden from the bot.");
             return CompletableFuture.completedFuture(null);
         }
 
@@ -100,6 +107,9 @@ public class InviteCommands {
     }
 
     CompletableFuture<Void> delete(IReplyCallback event) {
+        if (!CommandReplies.requireAttachedChannel(event)) {
+            return CompletableFuture.completedFuture(null);
+        }
         InteractionHook hook = CommandReplies.deferPrivately(event);
         User user = event.getUser();
 

@@ -201,6 +201,61 @@ class ArchiveExporterTest {
     }
 
     @Test
+    void hiddenRootsAreReportedInsteadOfBeingRead() {
+        Category category = Fakes.of(Category.class, Map.of("getId", "5", "getName", "Hidden", "isObfuscated", true));
+        ForumChannel forum = Fakes.of(ForumChannel.class, Map.of("getId", "50", "getName", "hidden-forum", "isDetached", true));
+
+        IOException categoryFailure = assertThrows(IOException.class, () -> exporter.exportCategory(category, progress::add));
+        IllegalArgumentException forumFailure = assertThrows(IllegalArgumentException.class, () -> exporter.exportForumChannel(forum, progress::add));
+
+        assertEquals("Category is hidden from the bot", categoryFailure.getMessage());
+        assertEquals("Forum is hidden from the bot", forumFailure.getMessage());
+    }
+
+    @Test
+    void hiddenChannelsInACategoryAreReportedAsSkipped() throws IOException {
+        TextChannel general = Fakes.of(TextChannel.class, Map.of(
+            "getId", "60", "getName", "general",
+            "getIterableHistory", history(List.of(message("10", "hi"))),
+            "retrieveArchivedPublicThreadChannels", noArchivedThreads()));
+        TextChannel hiddenText = Fakes.of(TextChannel.class, Map.of("getId", "61", "getName", "hidden-text", "isObfuscated", true));
+        ForumChannel hiddenForum = Fakes.of(ForumChannel.class, Map.of("getId", "62", "getName", "hidden-forum", "isDetached", true));
+        Category category = Fakes.of(Category.class, Map.of("getId", "5", "getName", "Cat",
+            "getTextChannels", List.of(general, hiddenText), "getForumChannels", List.of(hiddenForum)));
+
+        ArchiveExporter.Export export = exporter.exportCategory(category, progress::add);
+
+        assertEquals(List.of("#hidden-text (hidden from the bot)", "#hidden-forum (hidden from the bot)"), export.skippedThreads());
+        assertEquals(1, zipEntries(export.file().data()).size());
+        assertEquals(List.of("Archived 1/1 channels in the category..."), progress);
+    }
+
+    @Test
+    void hiddenThreadsAreReportedAsSkippedInEveryExport() throws IOException {
+        Message start = message("10", "hello");
+        ThreadChannel readable = thread("1", "readable", history(List.of(start)), start);
+        ThreadChannel obfuscated = hiddenThread("2", "isObfuscated");
+        ThreadChannel detached = hiddenThread("3", "isDetached");
+        // Listed as active and archived, which must not report it twice
+        ThreadChannelPaginationAction archived = Fakes.of(ThreadChannelPaginationAction.class, Map.of(
+            "stream", (CallRecorder.Answer) args -> Stream.of(obfuscated, detached)));
+        ForumChannel forum = Fakes.of(ForumChannel.class, Map.of("getId", "50", "getName", "ideas",
+            "getThreadChannels", List.of(readable, obfuscated), "retrieveArchivedPublicThreadChannels", archived));
+        TextChannel text = Fakes.of(TextChannel.class, Map.of("getId", "60", "getName", "general",
+            "getIterableHistory", history(List.of()),
+            "getThreadChannels", List.of(readable, obfuscated), "retrieveArchivedPublicThreadChannels", archived));
+
+        List<String> hidden = List.of("thread 2 (hidden from the bot)", "thread 3 (hidden from the bot)");
+        assertEquals(hidden, exporter.exportForumChannel(forum, progress::add).skippedThreads());
+        assertEquals(hidden, exporter.exportForumThreadsDetailed(forum, progress::add).skippedThreads());
+        assertEquals(hidden, exporter.exportTextChannel(text, progress::add).skippedThreads());
+    }
+
+    private static ThreadChannel hiddenThread(String id, String how) {
+        return Fakes.of(ThreadChannel.class, Map.of("getId", id, "getName", "thread " + id, "getTimeCreated", SENT.plusDays(Long.parseLong(id)), how, true));
+    }
+
+    @Test
     void progressIsReportedAsChannelsFinish() throws IOException {
         TextChannel general = Fakes.of(TextChannel.class, Map.of(
             "getId", "60", "getName", "general",

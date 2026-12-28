@@ -2,8 +2,8 @@ package net.hypixel.nerdbot.discord.util.pagination;
 
 import net.dv8tion.jda.api.entities.EmbedType;
 import net.dv8tion.jda.api.entities.MessageEmbed;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.utils.messages.MessageCreateData;
 import net.dv8tion.jda.api.utils.messages.MessageEditBuilder;
 import org.junit.jupiter.api.Test;
@@ -126,7 +126,7 @@ class PaginatedResponseTest {
 
     @Test
     void theFirstReplyKeepsBothContentAndEmbeds() {
-        MessageEmbed embed = new MessageEmbed(null, "Title", null, EmbedType.RICH, null, 0, null, null, null, null, null, null, List.of());
+        MessageEmbed embed = new MessageEmbed(null, "Title", null, EmbedType.RICH, null, 0, null, null, null, null, null, null, List.of(), 0);
         PaginatedResponse<Integer> pagination = new PaginatedResponse<>(List.of(1), 5,
             page -> new MessageEditBuilder().setContent("header").setEmbeds(embed).build(), PREFIX);
 

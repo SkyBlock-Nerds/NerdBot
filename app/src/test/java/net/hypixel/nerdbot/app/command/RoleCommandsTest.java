@@ -4,9 +4,9 @@ import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
-import net.dv8tion.jda.api.interactions.components.selections.SelectOption;
+import net.dv8tion.jda.api.components.selections.SelectOption;
 import net.dv8tion.jda.api.interactions.components.selections.StringSelectInteraction;
-import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import net.dv8tion.jda.api.requests.restaction.AuditableRestAction;
 import net.hypixel.nerdbot.app.command.RoleCommands.PromotionStanding;
 import net.hypixel.nerdbot.app.command.RoleCommands.RoleMenuView;
@@ -78,7 +78,7 @@ class RoleCommandsTest {
             RoleMenuView view = RoleCommands.roleMenu(MEMBER_ID, pingableRoles(), Set.of(EVENTS_ROLE), id -> !id.equals(DELETED_ROLE), null);
 
             StringSelectMenu menu = view.menu().orElseThrow();
-            assertEquals("role-select-" + MEMBER_ID, menu.getId());
+            assertEquals("role-select-" + MEMBER_ID, menu.getCustomId());
             assertEquals(List.of("✅ Events", "❌ Giveaways"), menu.getOptions().stream().map(SelectOption::getLabel).toList());
             assertTrue(view.text().startsWith("**Your Current Roles:** Events"));
             assertTrue(view.text().contains("**Available Roles:** 3"));

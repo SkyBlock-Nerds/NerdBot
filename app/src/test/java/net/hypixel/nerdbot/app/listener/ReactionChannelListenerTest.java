@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
+import static net.hypixel.nerdbot.app.testsupport.BannedMessageFakes.event;
+import static net.hypixel.nerdbot.app.testsupport.MemberFakes.member;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,6 +43,15 @@ class ReactionChannelListenerTest {
 
         assertEquals(List.of(THUMBS_UP, PIZZA), reactions());
         assertFalse(recorder.called("createThreadChannel"));
+    }
+
+    @Test
+    void aJustBannedMembersNonNullMemberDoesNotReceiveReactionChannelReactions() {
+        config.getChannelConfig().setReactionChannels(List.of(new ReactionChannel("ideas", "10", List.of(THUMBS_UP), false)));
+
+        listener.onMessageReceive(event(recorder, member("1"), "10", Map.of("getContentRaw", "an idea")));
+
+        assertFalse(recorder.called("addReaction"));
     }
 
     @Test

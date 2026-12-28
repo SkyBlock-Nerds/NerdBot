@@ -36,7 +36,8 @@ public class ReactionChannelListener {
     @SubscribeEvent
     public void onMessageReceive(MessageReceivedEvent event) {
         if (event.isFromGuild() && guildScope.isMainGuild(event.getGuild()) && !event.getAuthor().isBot()
-            && !event.isWebhookMessage() && !event.getMessage().getType().isSystem()) {
+            && !event.isWebhookMessage() && event.getGuild().getMemberById(event.getAuthor().getId()) != null
+            && event.getMember() != null && !event.getMessage().getType().isSystem()) {
             react(event.getMessage(), event.getChannel().getId());
         }
     }

@@ -96,6 +96,13 @@ public class ExportCommands {
     }
 
     void exportThreads(IReplyCallback interaction, ForumChannel forumChannel) {
+        if (!CommandReplies.requireAttachedChannel(interaction)) {
+            return;
+        }
+        if (forumChannel.isObfuscated() || forumChannel.isDetached()) {
+            CommandReplies.replyPrivately(interaction, "I cannot export this forum because it is hidden from the bot.");
+            return;
+        }
         InteractionHook hook = CommandReplies.deferPrivately(interaction);
         hook.editOriginal(String.format("Exporting threads from %s...", forumChannel.getAsMention())).queue();
 
@@ -145,18 +152,27 @@ public class ExportCommands {
     }
 
     void exportUuids(IReplyCallback interaction, @Nullable String roles) {
+        if (!CommandReplies.requireAttachedChannel(interaction)) {
+            return;
+        }
         String[] roleNames = roles != null ? roles.split(", ?") : new String[]{"Member"};
         exportFromMembers(interaction, "export Minecraft UUIDs", (members, stored) -> uuidJson(members, stored, roleNames)
             .map(json -> ExportFile.of("export-uuids", "json", clock.instant(), json)));
     }
 
     void exportRoleMembers(IReplyCallback interaction, String roles) {
+        if (!CommandReplies.requireAttachedChannel(interaction)) {
+            return;
+        }
         String[] roleNames = roles.split(", ?");
         exportFromMembers(interaction, "export role members", (members, stored) -> rolesText(members, roleNames)
             .map(text -> ExportFile.of("export-roles", "csv", clock.instant(), text)));
     }
 
     void exportGreenlit(IReplyCallback interaction, @Nullable Integer suggestionsAfter) {
+        if (!CommandReplies.requireAttachedChannel(interaction)) {
+            return;
+        }
         InteractionHook hook = CommandReplies.deferPrivately(interaction);
         if (suggestionsAfter != null && suggestionsAfter < 0) {
             hook.editOriginal("The UNIX timestamp cannot be negative.").queue();
@@ -180,6 +196,9 @@ public class ExportCommands {
     }
 
     void exportActivity(IReplyCallback interaction, int inactivityDays, int inactivityMessages, @Nullable String role) {
+        if (!CommandReplies.requireAttachedChannel(interaction)) {
+            return;
+        }
         InteractionHook hook = CommandReplies.deferPrivately(interaction);
         Guild guild = interaction.getGuild();
         if (guild == null) {
@@ -213,6 +232,9 @@ public class ExportCommands {
     }
 
     void exportSuggestionsBy(IReplyCallback interaction, String userId) {
+        if (!CommandReplies.requireAttachedChannel(interaction)) {
+            return;
+        }
         InteractionHook hook = CommandReplies.deferPrivately(interaction);
 
         long ownerId;

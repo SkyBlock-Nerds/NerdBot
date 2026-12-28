@@ -20,8 +20,8 @@ import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 import net.dv8tion.jda.api.interactions.commands.Command;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.hypixel.nerdbot.app.channel.LogChannel;
@@ -148,9 +148,9 @@ public class ProfileCommands {
                 .addField("Username", profile.getUsername(), false)
                 .addField("UUID / SkyCrypt", ProfileEmbeds.skyCryptLink(profile), false)
                 .build())
-            .addActionRow(
+            .addComponents(ActionRow.of(
                 Button.success(VERIFICATION_PREFIX + "-accept-" + member.getId(), "Accept"),
-                Button.danger(VERIFICATION_PREFIX + "-deny-" + member.getId(), "Deny"))
+                Button.danger(VERIFICATION_PREFIX + "-deny-" + member.getId(), "Deny")))
             .queue();
     }
 

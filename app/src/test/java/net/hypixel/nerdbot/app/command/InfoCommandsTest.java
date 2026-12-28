@@ -7,6 +7,7 @@ import net.dv8tion.jda.api.entities.SelfUser;
 import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
 import net.hypixel.nerdbot.app.config.NerdBotConfig;
 import net.hypixel.nerdbot.app.role.SpecialRoles;
+import net.hypixel.nerdbot.app.testsupport.ChannelFakes;
 import net.hypixel.nerdbot.app.testsupport.DiscordFakes;
 import net.hypixel.nerdbot.app.testsupport.FakeGreenlitStore;
 import net.hypixel.nerdbot.discord.testsupport.CallRecorder;
@@ -86,6 +87,22 @@ class InfoCommandsTest {
         assertTrue(reply.contains("- Staff: 2\n"));
         assertTrue(reply.contains("- Grapes: 3\n"));
         assertTrue(reply.contains("- Nerds: 4\n"));
+    }
+
+    @Test
+    void channelsHiddenFromTheBotAreNotCounted() {
+        ChannelFakes discord = new ChannelFakes();
+        discord.publicChannel("1");
+        discord.publicChannel("2");
+        discord.obfuscatedChannel("3");
+        discord.detachedChannel("4");
+
+        commands.showServerInfo(slashIn(guild(Map.of(
+            "getRolesByName", (CallRecorder.Answer) args -> List.of(),
+            "getChannels", discord.guild().getChannels()))));
+
+        String reply = (String) recorder.last("reply").arg(0);
+        assertTrue(reply.contains("Channels: 2\n"), reply);
     }
 
     @Test

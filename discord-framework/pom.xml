@@ -24,12 +24,12 @@
         <dependency>
             <groupId>net.dv8tion</groupId>
             <artifactId>JDA</artifactId>
-            <version>5.6.1</version>
+            <version>6.8.0</version>
         </dependency>
         <dependency>
             <groupId>com.github.Aerhhh</groupId>
             <artifactId>SlashCommands</artifactId>
-            <version>v1.0.14</version>
+            <version>dcec9d0d91</version>
         </dependency>
         <dependency>
             <groupId>ch.qos.logback</groupId>

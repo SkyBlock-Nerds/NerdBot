@@ -5,14 +5,15 @@ import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.entities.RoleColors;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.requests.Response;
@@ -171,7 +172,7 @@ class ProfileCommandsTest {
         assertEquals(PendingVerifications.State.PENDING, pending.state(MEMBER));
         assertEquals("<@&7>", recorder.last("sendMessage").arg(0));
         assertEquals(List.of("verification-accept-100", "verification-deny-100"),
-            DiscordFakes.lastCallItems(recorder, "addActionRow", Button.class).stream().map(Button::getId).toList());
+            DiscordFakes.lastCallItems(recorder, "addComponents", ActionRow.class).getFirst().getButtons().stream().map(Button::getCustomId).toList());
     }
 
     @Test
@@ -348,7 +349,7 @@ class ProfileCommandsTest {
 
         assertEquals(List.of("Kick (2)", "Denied"), lastButtonLabels("editComponents"));
         assertEquals("verification-kick-100-2", DiscordFakes.lastCallItems(recorder, "editComponents", ActionRow.class)
-            .getFirst().getButtons().getFirst().getId());
+            .getFirst().getButtons().getFirst().getCustomId());
     }
 
     @Test
@@ -504,6 +505,7 @@ class ProfileCommandsTest {
             "getUser", user(),
             "getEffectiveName", "alex",
             "getAsMention", "<@100>",
+            "getColors", RoleColors.DEFAULT,
             "getGuild", Fakes.of(Guild.class, Map.of()),
             "modifyNickname", (CallRecorder.Answer) args -> recorder.fake(AuditableRestAction.class)));
     }

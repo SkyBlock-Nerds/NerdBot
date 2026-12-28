@@ -11,7 +11,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.forums.ForumTag;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import net.hypixel.nerdbot.app.command.util.CommandReplies;
@@ -263,7 +263,7 @@ class SuggestionCommandsTest {
             List<Button> buttons = SuggestionCommands.reviewButtons("42", config.getEmojiConfig());
 
             assertEquals(List.of("suggestion-review-accept-42", "suggestion-review-deny-42", "suggestion-review-lock-42"),
-                buttons.stream().map(Button::getId).toList());
+                buttons.stream().map(Button::getCustomId).toList());
         }
 
         @Test

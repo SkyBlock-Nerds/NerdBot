@@ -13,6 +13,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import static net.hypixel.nerdbot.app.testsupport.BannedMessageFakes.event;
+import static net.hypixel.nerdbot.app.testsupport.MemberFakes.member;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -47,6 +49,15 @@ class FunListenerTest {
         listener.react(message, "2");
 
         assertEquals(List.of(THUMBS_UP), reactions());
+    }
+
+    @Test
+    void aJustBannedMembersNonNullMemberDoesNotReceiveFunReactions() {
+        fun.getAutoReactions().put("1", THUMBS_UP);
+
+        listener.onMessageReceived(event(recorder, member("1"), "10", Map.of()));
+
+        assertFalse(recorder.called("addReaction"));
     }
 
     @Test

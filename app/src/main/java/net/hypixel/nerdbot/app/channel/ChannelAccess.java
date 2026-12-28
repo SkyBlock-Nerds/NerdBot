@@ -6,12 +6,25 @@ import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.attribute.IPermissionContainer;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 
+import java.time.Duration;
 import java.util.List;
 
 /** Who can see a channel, judged from its own permission overrides. */
 public final class ChannelAccess {
 
+    /**
+     * How long to wait after a channel is shown to or hidden from the bot before reading it. JDA sends the flags event
+     * before it stores the channel's parent, tags and overrides, and sends no further event once it has.
+     */
+    public static final Duration VISIBILITY_UPDATE_DELAY = Duration.ofSeconds(5);
+
     private ChannelAccess() {
+    }
+
+    /** Whether Discord has hidden this channel's real data from the bot. */
+    public static boolean isHiddenFromBot(GuildChannel channel) {
+        return channel.isObfuscated() || channel.isDetached()
+            || !channel.getGuild().getSelfMember().hasPermission(channel, Permission.VIEW_CHANNEL);
     }
 
     /** Whether @everyone is denied View Channel here. */
@@ -30,6 +43,9 @@ public final class ChannelAccess {
 
     /** A short label for listings, e.g. "Public" or "Role-restricted: Staff". */
     public static String describe(GuildChannel channel) {
+        if (isHiddenFromBot(channel)) {
+            return "Hidden from the bot";
+        }
         IPermissionContainer container = channel.getPermissionContainer();
         if (!isHiddenFromEveryone(container)) {
             return "Public";
@@ -45,6 +61,9 @@ public final class ChannelAccess {
 
     /** The longer breakdown /scan-channel shows. */
     public static String summary(GuildChannel channel) {
+        if (isHiddenFromBot(channel)) {
+            return "⚠️ This channel is hidden from the bot, so its permissions cannot be inspected.";
+        }
         IPermissionContainer container = channel.getPermissionContainer();
         if (!isHiddenFromEveryone(container)) {
             return "🌐 Publicly accessible";

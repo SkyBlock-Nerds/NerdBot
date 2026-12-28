@@ -8,6 +8,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.forums.ForumTag;
 import net.dv8tion.jda.api.entities.channel.unions.IThreadContainerUnion;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
+import net.dv8tion.jda.api.interactions.commands.SlashCommandInteraction;
 import net.dv8tion.jda.api.managers.channel.concrete.ThreadChannelManager;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import net.hypixel.nerdbot.app.export.ArchiveExporter;
@@ -177,6 +178,35 @@ class ChannelCommandsTest {
         commands.archiveCategory(DiscordFakes.slash(recorder, MODERATOR), category);
 
         assertEquals("Failed to create the archive zip file. Please try again later.", DiscordFakes.lastEditText(recorder));
+    }
+
+    @Test
+    void nothingRunsFromAChannelHiddenFromTheBot() {
+        TextChannel channel = Fakes.of(TextChannel.class, Map.of());
+        Category category = Fakes.of(Category.class, Map.of());
+        List<Consumer<SlashCommandInteraction>> handlers = List.of(
+            slash -> commands.archiveChannel(slash, channel),
+            slash -> commands.archiveCategory(slash, category),
+            slash -> commands.lock(slash, slash.getChannel()));
+
+        for (Consumer<SlashCommandInteraction> handler : handlers) {
+            CallRecorder own = new CallRecorder();
+            handler.accept(DiscordFakes.slashInDetachedChannel(own, MODERATOR));
+            DiscordFakes.assertOnlyReply(own, "I cannot act here because this channel is hidden from the bot.");
+        }
+    }
+
+    @Test
+    void hiddenChannelsAndCategoriesAreNotArchived() {
+        for (String how : List.of("isObfuscated", "isDetached")) {
+            CallRecorder own = new CallRecorder();
+            commands.archiveChannel(DiscordFakes.slash(own, MODERATOR), Fakes.of(TextChannel.class, Map.of(how, true)));
+            DiscordFakes.assertOnlyReply(own, "I cannot archive this channel because it is hidden from the bot.");
+
+            own = new CallRecorder();
+            commands.archiveCategory(DiscordFakes.slash(own, MODERATOR), Fakes.of(Category.class, Map.of(how, true)));
+            DiscordFakes.assertOnlyReply(own, "I cannot archive this category because it is hidden from the bot.");
+        }
     }
 
     private record Thread(MessageChannelUnion channel) {

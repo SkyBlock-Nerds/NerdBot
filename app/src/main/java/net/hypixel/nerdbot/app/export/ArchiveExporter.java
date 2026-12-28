@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageReaction;
 import net.dv8tion.jda.api.entities.ThreadMember;
+import net.dv8tion.jda.api.entities.channel.Channel;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.ForumChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -72,14 +73,29 @@ public class ArchiveExporter {
      * @throws IOException when no channel could be exported
      */
     public Export exportCategory(Category category, Consumer<String> progress) throws IOException {
+        if (!isVisible(category)) {
+            throw new IOException("Category is hidden from the bot");
+        }
         List<ExportFile> files = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
-        int total = category.getTextChannels().size() + category.getForumChannels().size();
         int done = 0;
 
         List<ExportStep> steps = new ArrayList<>();
-        category.getTextChannels().forEach(channel -> steps.add(new ExportStep(channel.getName(), () -> exportTextChannel(channel, progress))));
-        category.getForumChannels().forEach(forum -> steps.add(new ExportStep(forum.getName(), () -> exportForumChannel(forum, progress))));
+        category.getTextChannels().forEach(channel -> {
+            if (isVisible(channel)) {
+                steps.add(new ExportStep(channel.getName(), () -> exportTextChannel(channel, progress)));
+            } else {
+                skipped.add("#" + channel.getName() + " (hidden from the bot)");
+            }
+        });
+        category.getForumChannels().forEach(forum -> {
+            if (isVisible(forum)) {
+                steps.add(new ExportStep(forum.getName(), () -> exportForumChannel(forum, progress)));
+            } else {
+                skipped.add("#" + forum.getName() + " (hidden from the bot)");
+            }
+        });
+        int total = steps.size();
 
         for (ExportStep step : steps) {
             try {
@@ -104,6 +120,9 @@ public class ArchiveExporter {
     }
 
     public Export exportTextChannel(TextChannel channel, Consumer<String> progress) {
+        if (!isVisible(channel)) {
+            throw new IllegalArgumentException("Channel is hidden from the bot");
+        }
         CsvTable table = new CsvTable(CSV_HEADERS, ",");
         AtomicInteger counted = new AtomicInteger();
         String context = "Archiving channel " + channel.getName();
@@ -123,6 +142,9 @@ public class ArchiveExporter {
     }
 
     public Export exportForumChannel(ForumChannel forum, Consumer<String> progress) {
+        if (!isVisible(forum)) {
+            throw new IllegalArgumentException("Forum is hidden from the bot");
+        }
         CsvTable table = new CsvTable(CSV_HEADERS, ",");
         AtomicInteger counted = new AtomicInteger();
 
@@ -144,6 +166,10 @@ public class ArchiveExporter {
         List<String> skipped = new ArrayList<>();
 
         for (ThreadChannel thread : threads) {
+            if (!isVisible(thread)) {
+                skipped.add(thread.getName() + " (hidden from the bot)");
+                continue;
+            }
             // Rows are only added once the whole thread is read, so a half-read thread leaves nothing behind
             List<List<String>> rows = new ArrayList<>();
             try {
@@ -162,12 +188,19 @@ public class ArchiveExporter {
         return skipped;
     }
 
+    private static boolean isVisible(Channel channel) {
+        return !channel.isObfuscated() && !channel.isDetached();
+    }
+
     /**
      * One row per suggestion with its votes and every reply, for reviewing a forum in a spreadsheet.
      *
      * @throws IOException when no thread has a first message to export
      */
     public Export exportForumThreadsDetailed(ForumChannel forum, Consumer<String> progress) throws IOException {
+        if (!isVisible(forum)) {
+            throw new IOException("Forum is hidden from the bot");
+        }
         CsvTable table = new CsvTable(DETAILED_HEADERS, ";").formulaColumns("Thread");
         EmojiConfig emojis = config.get().getEmojiConfig();
         List<ThreadChannel> threads = allThreads(forum);
@@ -175,6 +208,10 @@ public class ArchiveExporter {
 
         for (int index = 0; index < threads.size(); index++) {
             ThreadChannel thread = threads.get(index);
+            if (!isVisible(thread)) {
+                skipped.add(thread.getName() + " (hidden from the bot)");
+                continue;
+            }
             progress.accept(String.format("Exporting thread %d/%d: %s", index + 1, threads.size(), thread.getName()));
             try {
                 startMessage(thread)

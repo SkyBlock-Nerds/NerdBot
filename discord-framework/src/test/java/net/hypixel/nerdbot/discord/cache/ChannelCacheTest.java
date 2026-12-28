@@ -78,4 +78,14 @@ class ChannelCacheTest {
         assertSame(renamed, ChannelCache.getChannelById("cc-renamed").orElseThrow());
         assertEquals("cc-new-name", ChannelCache.getTextChannelById("cc-renamed").orElseThrow().getName());
     }
+
+    @Test
+    void nameLookupsDoNotReturnChannelsHiddenFromTheBot() {
+        TextChannel hidden = Fakes.of(TextChannel.class, Map.of(
+            "getId", "cc-hidden", "getName", "cc-hidden-name", "isObfuscated", true, "isDetached", false));
+        ChannelCache.cache(hidden);
+        cachedIds.add("cc-hidden");
+
+        assertTrue(ChannelCache.getTextChannelByName("cc-hidden-name").isEmpty());
+    }
 }

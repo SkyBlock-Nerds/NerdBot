@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static net.hypixel.nerdbot.app.testsupport.SuggestionFixtures.AGREE;
 import static net.hypixel.nerdbot.app.testsupport.SuggestionFixtures.NOW;
@@ -146,6 +147,40 @@ class SuggestionCacheTest {
     }
 
     @Test
+    void aForumHiddenFromTheBotIsNotReadAndKeepsWhatWasCached() {
+        for (String how : List.of("isObfuscated", "isDetached")) {
+            forum(SUGGESTIONS, List.of(thread(recorder, 1, SUGGESTIONS)), CompletableFuture.completedFuture(List.of()));
+            cache.refresh().join();
+            AtomicInteger lookups = new AtomicInteger();
+            unreadableForum(SUGGESTIONS, how, lookups);
+
+            cache.refresh().join();
+
+            assertTrue(cache.find("1").isPresent(), how);
+            assertEquals(0, lookups.get(), how);
+        }
+    }
+
+    // JDA checks access before it makes the request, so a forum hidden since the last update throws rather than failing the future
+    @Test
+    void aLookupThatThrowsKeepsWhatWasCachedAndTheHourlyRefreshRunning() {
+        config.getAlphaProjectConfig().setAlphaForumIds(new String[]{ALPHA});
+        forum(SUGGESTIONS, List.of(thread(recorder, 1, SUGGESTIONS)), CompletableFuture.completedFuture(List.of()));
+        cache.start();
+        scheduler.advance(Duration.ZERO);
+
+        AtomicInteger lookups = new AtomicInteger();
+        unreadableForum(SUGGESTIONS, "isNSFW", lookups);
+        forum(ALPHA, List.of(thread(recorder, 3, ALPHA)), CompletableFuture.completedFuture(List.of()));
+        scheduler.advance(SuggestionCache.REFRESH_INTERVAL);
+
+        assertEquals(1, lookups.get());
+        assertTrue(cache.find("1").isPresent());
+        assertTrue(cache.find("3").isPresent(), "the other forums still load");
+        assertEquals(List.of(SuggestionCache.REFRESH_INTERVAL), scheduler.pendingDelays());
+    }
+
+    @Test
     void aThreadThatFailsToBuildKeepsItsLastCopy() {
         ThreadChannel thread = thread(recorder, 1, SUGGESTIONS);
         forum(SUGGESTIONS, List.of(thread), CompletableFuture.completedFuture(List.of()));
@@ -218,8 +253,16 @@ class SuggestionCacheTest {
         assertFalse(cache.isInitialized());
     }
 
+    private void unreadableForum(String id, String flag, AtomicInteger lookups) {
+        forums.put(id, Fakes.of(ForumChannel.class, Map.of("getId", id, "getName", "___hidden___", flag, true,
+            "retrieveArchivedPublicThreadChannels", (CallRecorder.Answer) args -> {
+                lookups.incrementAndGet();
+                throw new IllegalStateException("Missing access");
+            })));
+    }
+
     private void forum(String id, List<ThreadChannel> active, CompletableFuture<List<ThreadChannel>> archived) {
-        ThreadChannelPaginationAction archivedAction = recorder.fake(ThreadChannelPaginationAction.class, Map.of("takeAsync", archived));
+        ThreadChannelPaginationAction archivedAction = recorder.fake(ThreadChannelPaginationAction.class, Map.of("takeUntilAsync", archived));
         forums.put(id, Fakes.of(ForumChannel.class, Map.of(
             "getId", id,
             "getName", "forum " + id,
